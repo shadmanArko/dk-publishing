@@ -4,6 +4,7 @@ the post exists by reading it back."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -42,7 +43,9 @@ def test_without_yes_nothing_is_posted(env: dict[str, str]) -> None:
 
 
 def test_a_facebook_text_post_is_published_and_read_back(env: dict[str, str]) -> None:
-    graph = FakeGraph()
+    # `dk live-test` posts "now" (the real clock), so the fake Page must stamp the post with the
+    # real time too, or the read-back finds it outside its 15-minute window.
+    graph = FakeGraph(created=datetime.now(UTC))
     result = run_live_test(
         "facebook",
         env,
