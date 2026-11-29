@@ -98,7 +98,7 @@ def register_endpoint(
                 "(DELETE /v1/webhooks/{id}).",
             )
         endpoint = uow.webhooks.add_endpoint(
-            api.tenant_id, key.id, url, secret, sorted(set(events))
+            api.tenant_id, key.id, url, secret, sorted(set(events)), api.core.clock.now()
         )
         uow.commit()
     return endpoint, secret

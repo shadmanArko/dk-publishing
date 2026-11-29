@@ -28,6 +28,7 @@ from dk_publishing.entrypoints.dagster_defs.resources import WebhookResource
 from dk_publishing.entrypoints.dagster_defs.sensors import webhook_delivery
 from dk_publishing.entrypoints.publish_api.app import create_app
 from tests.integration.test_api import Rig
+from tests.support import T0
 
 URL = "https://agent.example.com/hooks"
 
@@ -222,8 +223,9 @@ def test_history_from_before_the_endpoint_existed_is_not_replayed(
     conninfo: str, tmp_path: Path
 ) -> None:
     hooks = Hooks(conninfo, tmp_path)
-    hooks.rig.clock.set(datetime(2026, 1, 5, tzinfo=UTC))  # long before the endpoint's own clock
+    hooks.rig.clock.set(datetime(2026, 1, 5, tzinfo=UTC))
     hooks.approve("old")
+    hooks.rig.clock.set(T0)  # the endpoint is made later, on the same clock as the events
     hooks.secret()
     assert hooks.run().queued == 0 and hooks.receiver.requests == []
 

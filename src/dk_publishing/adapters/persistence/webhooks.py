@@ -46,12 +46,19 @@ class PostgresWebhookRepository:
         self._conn = conn
 
     def add_endpoint(
-        self, tenant_id: str, key_id: str, url: str, secret: str, events: Sequence[str]
+        self,
+        tenant_id: str,
+        key_id: str,
+        url: str,
+        secret: str,
+        events: Sequence[str],
+        at: datetime,
     ) -> WebhookEndpoint:
         row = self._conn.execute(
-            """INSERT INTO publishing.webhook_endpoints (tenant_id, api_key_id, url, secret, events)
-               VALUES (%s, %s::uuid, %s, %s, %s) RETURNING id::text""",
-            (tenant_id, key_id, url, secret, list(events)),
+            """INSERT INTO publishing.webhook_endpoints
+                 (tenant_id, api_key_id, url, secret, events, created_at)
+               VALUES (%s, %s::uuid, %s, %s, %s, %s) RETURNING id::text""",
+            (tenant_id, key_id, url, secret, list(events), at),
         ).fetchone()
         assert row is not None
         [found] = [e for e in self.endpoints(tenant_id, key_id) if e.id == row[0]]

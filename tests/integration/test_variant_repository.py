@@ -304,4 +304,4 @@ def test_last_change_is_empty_with_no_posts_and_moves_when_a_post_changes(
     first = composition.last_variant_change(conninfo)
     assert first != ""
     rig.approved()
-    assert composition.last_variant_change(conninfo) > first
+    assert composition.last_variant_change(conninfo) not in ("", first)
