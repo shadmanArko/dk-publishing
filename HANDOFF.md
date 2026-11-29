@@ -1,18 +1,16 @@
 # Handoff: continue work on dk-publishing
 
-Written 2026-10-11 (end of the second session) for the next Claude Code session. Read this first, then `CLAUDE.md`
+Updated 2026-11-29 (after the Telegram hand-over group, ADR 0027). Read this first, then `CLAUDE.md`
 (project rules, read automatically), **`docs/CHANGE-MAP.md`** (what to touch for each kind of change),
 `docs/architecture.md` and `docs/adr/`. Nothing here contains a secret. Never ask the owner to paste tokens or keys
 into chat; tell them to edit files or use their own terminal.
 
 Start the new session in: `/Users/shadman.arko/Documents/Work_DoNotTouch/Dhaka Kacchi/dk-publishing`
-(git branch `main`, last commits: webhooks (deployed, migration 0010 applied) and the JSON-label fix for `/v1/webhooks`; this file is tracked since commit `98462c0`; keep it updated).
+(git branch `main` at `ae819bb`: PR #7 Telegram hand-over group and PR #8 clock fix, both merged and deployed;
+migration `0011_handover_cards.sql` is the latest, applied on the server; `make check` is green: 1404 tests, 97%).
 
 **Working across repos?** The combined handoff for this repo and dk-intelligence (its agents use this API and MCP
 endpoint) is `docs/SESSION_HANDOFF.md` in the private dk-intelligence repo.
-
-**Update 2026-10-12 (milestone S3, "approval at scale"):** the daily review page is built and merged, **not deployed**
-(ADR 0025). Until the owner runs `docs/runbooks/review-page.md` it does not exist on the server. See the table row and open item 0.
 
 ## The project in one paragraph
 `dk-publishing` is a business-agnostic social publishing pipeline for Dhaka Kacchi (a food business, Berlin):
@@ -21,43 +19,46 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
 (compare-and-set + intent log + reconcile). All secrets live in ONE local file `~/.config/dk-publishing/dk.json`
 (+ `google-key.json`); only `DATABASE_URL` and `DK_CONFIG_FILE` are environment variables.
 
-## Where things stand (2026-10-11, 16:30 Berlin)
+## Where things stand (2026-11-29, 22:00 Berlin)
 | Area | State |
 | --- | --- |
-| Facebook, Instagram (feed/carousel/reel/story), Threads, YouTube | `live`, verified with real posts |
-| TikTok | `assisted`: a Telegram card + video is sent to the owner at the slot; they post by hand. Direct-post app is in TikTok review (low odds) |
-| LinkedIn / X / Reddit | not built. Owner has **not answered** which to build. My recommendation: LinkedIn personal profile first (self-serve, no approval); X is pay-per-use; Reddit needs approval |
-| 10-day posting plan | **Healthy.** At 16:16: 44 published, 28 waiting, last slot **15 Oct 16:30**, no failed/unknown/expired, TikTok cards sent every slot. **The plan ends 15 Oct: nothing is scheduled after it** |
-| HTTP API (ADR 0020), `https://publish.dhakakacchi.com` | live, verified end to end by the owner with a test key (revoked) |
-| Calendar approval (ADR 0022) | live and verified: agent posts wait as `awaiting_approval` in the Calendar tab; `approve`/`reject` tick boxes (far right) approve or cancel them |
-| Media retention + upload limits (ADR 0021) | live: nightly `media_cleanup` 04:15 Berlin, 7-day grace; uploads refused at 85% disk (507), 5 GB per key (413), 512 MB per file; `media_expired` for removed files. First real cleanup run is the night of 11->12 Oct: check the Dagster run succeeded |
-| Dagster run monitoring | on: a run killed by a deploy is failed after ~3 min instead of blocking the one-sync-at-a-time queue |
-| Guides | `docs/guides/01-post-with-the-sheet.md` (humans) and `02-api-for-developers-and-agents.md` (developers/agents), PDFs in `docs/guides/pdf/` (`make guides`) |
-| Docs stay true | `docs/CHANGE-MAP.md` + `tests/unit/test_docs_in_sync.py` (fails `make check` when guides, `llms.txt`, Sheet text or PDFs drift from the code) |
-| Server disk | 42% (was 66%): ran `docker builder prune` (freed ~22 GB); `deploy.sh` now prunes cache older than 24 h each deploy. ~26 GB of old unused Docker images remain: do NOT prune without asking (may be the ordering system's) |
-| Webhooks (ADR 0023) | **live and verified end to end** (2026-10-11: registered a receiver, `ping` 200, a rejected draft produced a signed `post.cancelled` delivered on attempt 1; test key and webhook removed). `/v1/webhooks` (register/list/delete/deliveries/ping), signed at-least-once delivery from a separate Dagster run (`send_webhooks`, sensor `webhook_delivery`), `dk api webhooks` / `dk api webhook-disable`. Guide 02 section 5b documents it |
-| Contract, status, batches, MCP (ADR 0024) | **live since 2026-10-12** (PR #1; owner smoke test: no key 401, a read key lists exactly the 4 read tools; test key revoked). `GET /v1/spec` (every rule a post must meet, versioned, JSON Schema per format), `GET /v1/overview` + `/v1/calendar` (every post, the Sheet's too), `POST /v1/posts/batch` (up to 20, always drafts, links allowed), MCP at `/mcp/` (same keys; 4 read tools, 2 draft tools, no approve). Opt-in: `"mcp": {"enabled": true}` in dk.json. Deploy steps: ADR 0024 / guide 02 section 5f |
-| Daily review page (ADR 0025), milestone S3 | **Built, merged, not deployed.** `/review` shows a day's agent drafts by idea with the video playing, and approves/rejects per platform, per idea or all through `review_drafts` (the Calendar's function). Owner-only: signed 24 h link in the 08:00 digest (or `dk review link` in the api container) traded for a 12 h cookie. Off unless `dk.json` has `review.secret` + `review.public_base_url` (`dk review init` makes them). New Calendar column `watch` (needs `make sheet-init`). Owner steps: `docs/runbooks/review-page.md`. Guide 02 section 5g |
-| Tests | 1289 passed, 97% coverage. Eval (docs/evals/2026-10-12-publishing-mcp.md): batch of 6 by code = 0 AI tokens; an agent over MCP did 6/6 jobs right, 51k tokens in all |
+| Facebook, Instagram, Threads, YouTube | `live` (server's `deploy/platforms.production.yaml`), verified with real posts |
+| TikTok, LinkedIn | `assisted`: handed to people on Telegram at the slot. Since ADR 0027 they go to the **hand-over group**, not the owner's private chat. TikTok direct posting is built for the sandbox review only (low odds of approval) |
+| X / Reddit | `off`, not built. Wait for the owner's go before building |
+| **Telegram hand-over group (ADR 0027)** | **live since 2026-11-29.** Group "DK Posting Group", 6 forum topics (one per platform), pinned how-to, bot `@dk_publish_reporter_bot` is admin. On the review page each waiting agent post has a switch *Publish directly / Telegram group* (+ "approve all to the group"). At the slot: video, then a card (tap-to-copy caption, copy button, "Open <platform>", "✅ I posted it"); the `group_buttons` sensor (10 s) records who posted and redraws the card. Sample cards tested; **no real post has gone through it yet**. Setup: `docs/setup/telegram-group.md` |
+| Daily review page (ADR 0025, 0026) | **live** (`review page: on` in check-setup): signed link in the 08:00 digest, or admin email/password sign-in |
+| Schedule | **Nothing published since 13 Nov** (60 the week of 9 Nov). 25 posts approved for **1 Dec (15) and 2 Dec (10)**; nothing approved after that. 324 agent drafts sit in `draft` with slots in the past (never approved; harmless clutter, drafts do not expire). 1 human draft with a future slot (probably the stray `DK-TT-DEMO` TikTok row on 1 Dec) |
+| HTTP API, MCP, webhooks, batches (ADR 0020-0024) | live at `https://publish.dhakakacchi.com` |
+| Calendar approval (ADR 0022), media retention (ADR 0021), run monitoring | live |
+| Secrets | the Mac's `~/.config/dk-publishing/dk.json` was synced from the server on 2026-11-29 (Threads token, valid to 26 Jan 2027). The server renews tokens in place, so **`make deploy-secrets` overwrites newer server tokens with the Mac's copy**: compare first (see "Deploy and operate") |
+| Server disk | 32% used (31 of 96 GB). ~26 GB of old Docker images: do NOT prune without asking (may be the ordering system's) |
+| Tests | 1404 passed, 97% coverage. The 10 tests that broke when the real date passed the test clock (T0 = 2026-11-14) were fixed in PR #8: never compare a database `now()` with the application clock |
 
 ## What the owner can do now (so you can answer questions)
-- **Post from the Sheet:** Drive file -> Posts row -> one row per platform tab -> tick `ready` (guide 01).
+- **Post from the Sheet:** Drive file -> Posts row -> one row per platform tab -> tick `ready` (guide 01). These are
+  always published directly (no Telegram switch for Sheet posts yet).
 - **Software posts:** key (`dk api key-create NAME --right draft`, owner's terminal only) -> upload -> validate -> create
-  draft -> owner approves in the Calendar tab (guide 02). Platform-specific fields go inside `options`.
+  draft -> owner approves on the review page or in the Calendar tab (guide 02). Platform-specific fields go inside `options`.
+- **Route a post to the Telegram group:** only on the review page, at approval. Agents cannot ask for it.
 - **Calendar tab** shows every post (human and agent) sorted by date with `source`, `by`, `note`.
 
 ## Open items (in my suggested order)
-0. **Switch on the review page** (owner): `docs/runbooks/review-page.md` (`dk review init`, `make deploy-secrets`, `make sheet-init`, then `dk review link` on the server). Then watch one morning's digest for the "Review today's posts" line.
-1. **Next content batch.** The plan ends 15 Oct. Ask for the posts file or themes and dates; import with
-   `scripts/import_posting_plan.py` (see how the first batch was done; the Sheets write quota is 60/min and the importer paces it).
-2. **Owner to-dos:** untick `ready` on the stray `DK-TT-DEMO` Sheet row (1 Dec, TikTok, currently `draft`); switch the TikTok
-   account back to public; delete test posts on platforms; old `invalid` rows `DK-TEST-1/-3/-YT-1` are harmless leftovers.
-3. **Which new platform?** LinkedIn / X / Reddit: wait for the answer; do not start building without it.
-4. **Performance report** (views/likes/reach by platform, format, time). Offered, unanswered; do it after a few more days of data.
-5. Not built: editing a post in place (cancel and resubmit today), per-key rate limiting on the HTTP API (MCP has one),
-   token vault, TikTok/LinkedIn/X/Reddit adapters. Known limits: DNS-rebinding window in the URL fetcher (ADR 0020).
-6. Verify the TikTok hand-over card fix (videos up to 49 MiB attached, else a 24 h download link) on a slot.
-7. Optional: let the owner decide about `docker image prune` (26 GB) if disk climbs again.
+1. **Schedule after 2 Dec is empty.** Ask the owner whether agents should produce more drafts, or for a posts file to
+   import (`scripts/import_posting_plan.py`; Sheets write quota 60/min, the importer paces it). Also ask why nothing
+   went out 14-30 Nov (drafts not approved?), without assuming.
+2. **First real post through the Telegram group.** On 1-2 Dec, if the owner routes one: check the video and card land in
+   the right topic, copy and "Open" work, and ✅ turns into "Posted by ..." (daemon logs: `group_buttons`).
+3. **Stale drafts:** 324 agent drafts with past slots. Offer to reject them in bulk (they are rejected, not deleted; the
+   owner decides).
+4. **Owner to-dos:** untick `ready` on the stray `DK-TT-DEMO` Sheet row (1 Dec, TikTok); switch the TikTok account back
+   to public; delete old test posts on platforms.
+5. **Telegram group follow-ups (offered, not built):** a `telegram` option in the Sheet's `delivery` column for the
+   owner's own posts; a pinned "today's board" message in the group; "posted by" written back to the Sheet.
+6. **Which new platform?** X / Reddit: wait for the answer.
+7. **Performance report** (views/likes/reach by platform, format, time): offered, unanswered.
+8. Not built: editing a post in place (cancel and resubmit today), per-key rate limiting on the HTTP API (MCP has one),
+   token vault, X/Reddit adapters. Instagram reel `rupload` returns 500 for this app (workaround: `video_url`).
+9. Optional: let the owner decide about `docker image prune` (26 GB) if disk climbs again.
 
 ## Decisions on record (do not re-litigate)
 - **Approval stays in two places:** the owner's own Sheet posts via `ready` (Posts tab); agent posts via Calendar ticks. The owner
@@ -67,7 +68,10 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
 
 ## Deploy and operate
 - Server details are in the git-ignored `deploy/server.conf`. `make check` before every commit (see the pitfall below).
-  `make deploy` ships code (and runs the config check and the build-cache prune); `make deploy-secrets` ships dk.json.
+  `make deploy` ships code (and runs the config check and the build-cache prune); `make deploy-secrets` ships dk.json
+  and **overwrites the server's copy**, including tokens the server renewed itself. Before it, compare the two copies by
+  key name only (never print values) and copy newer server tokens to the Mac first. To add a single setting, patch the
+  server's file in place instead (how the Telegram group settings were added on 2026-11-29).
   `make sheet-init` after any change to `config/sheet.yaml` (adds headers, re-applies formatting and checkboxes, never clears data).
   `make guides` after editing a guide (needs Chrome).
 - Dagster UI: `ssh -L 3000:localhost:3000 root@13.140.191.102`, then http://localhost:3000.
@@ -83,7 +87,7 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
   `publish.dhakakacchi.com` to `dk-media:80`. Always back it up, `caddy validate`, then reload.
 
 ## Rules learned the hard way (also in CLAUDE.md)
-- Migrations are forward-only: never edit an applied one (`0010_webhooks.sql` is the latest, applied on the server). Every unique key must include `tenant_id` (a test enforces it).
+- Migrations are forward-only: never edit an applied one (`0011_handover_cards.sql` is the latest, applied on the server). Every unique key must include `tenant_id` (a test enforces it).
 - Never run `down -v` or anything that resets a database holding live tokens/publish state.
 - Do NOT add `from __future__ import annotations` to Dagster `jobs.py`/`sensors.py` or the API `app.py`.
 - Platform names appear only in `adapters/platforms/`, `config/` (a test enforces this).
@@ -94,6 +98,10 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
 - Platform-specific API fields live under `options`; a test proves every example the API hands out is accepted.
 - `dk.json` was once wiped by a stale editor window: tell the owner to close the editor after saving.
 - Deploys can catch a Dagster run mid-start; monitoring now fails it, but glance at open runs after a deploy.
+- Tests run on a fixed fake clock (T0 = 2026-11-14). A database `DEFAULT now()` compared with an application-clock time
+  breaks tests once the real date passes T0: write such timestamps from the application clock (PR #8).
+- The `group_buttons` sensor reads the bot's updates on the server, so `make telegram-chat` / `make telegram-group`
+  discovery only works from the Mac (and only before the server has consumed the updates).
 
 ## Working with the owner
 - They dictate by voice (messages are long and rambling). Give short, concrete, numbered steps; show exact commands in their own
