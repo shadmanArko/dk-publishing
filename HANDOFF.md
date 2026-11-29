@@ -27,7 +27,7 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
 | X / Reddit | `off`, not built. Wait for the owner's go before building |
 | **Telegram hand-over group (ADR 0027)** | **live since 2026-11-29.** Group "DK Posting Group", 6 forum topics (one per platform), pinned how-to, bot `@dk_publish_reporter_bot` is admin. On the review page each waiting agent post has a switch *Publish directly / Telegram group* (+ "approve all to the group"). At the slot: video, then a card (tap-to-copy caption, copy button, "Open <platform>", "✅ I posted it"); the `group_buttons` sensor (10 s) records who posted and redraws the card. Sample cards tested; **no real post has gone through it yet**. Setup: `docs/setup/telegram-group.md` |
 | Daily review page (ADR 0025, 0026) | **live** (`review page: on` in check-setup): signed link in the 08:00 digest, or admin email/password sign-in |
-| Schedule | **Nothing published since 13 Nov** (60 the week of 9 Nov). 25 posts approved for **1 Dec (15) and 2 Dec (10)**; nothing approved after that. 324 agent drafts sit in `draft` with slots in the past (never approved; harmless clutter, drafts do not expire). 1 human draft with a future slot (probably the stray `DK-TT-DEMO` TikTok row on 1 Dec) |
+| Schedule | **Nothing published since 13 Nov** (60 the week of 9 Nov). 25 posts approved for **1 Dec (15) and 2 Dec (10)**; nothing approved after that. The 324 agent drafts whose slots had passed (20 Oct to 29 Nov, never approved) were rejected on 2026-11-29 at the owner's request (actor `owner-cleanup`, through `review_drafts`). 1 human draft with a future slot (probably the stray `DK-TT-DEMO` TikTok row on 1 Dec) |
 | HTTP API, MCP, webhooks, batches (ADR 0020-0024) | live at `https://publish.dhakakacchi.com` |
 | Calendar approval (ADR 0022), media retention (ADR 0021), run monitoring | live |
 | Secrets | the Mac's `~/.config/dk-publishing/dk.json` was synced from the server on 2026-11-29 (Threads token, valid to 26 Jan 2027). The server renews tokens in place, so **`make deploy-secrets` overwrites newer server tokens with the Mac's copy**: compare first (see "Deploy and operate") |
@@ -48,17 +48,15 @@ It runs on the owner's Contabo VPS (`13.140.191.102`, shared with their live ord
    went out 14-30 Nov (drafts not approved?), without assuming.
 2. **First real post through the Telegram group.** On 1-2 Dec, if the owner routes one: check the video and card land in
    the right topic, copy and "Open" work, and ✅ turns into "Posted by ..." (daemon logs: `group_buttons`).
-3. **Stale drafts:** 324 agent drafts with past slots. Offer to reject them in bulk (they are rejected, not deleted; the
-   owner decides).
-4. **Owner to-dos:** untick `ready` on the stray `DK-TT-DEMO` Sheet row (1 Dec, TikTok); switch the TikTok account back
+3. **Owner to-dos:** untick `ready` on the stray `DK-TT-DEMO` Sheet row (1 Dec, TikTok); switch the TikTok account back
    to public; delete old test posts on platforms.
-5. **Telegram group follow-ups (offered, not built):** a `telegram` option in the Sheet's `delivery` column for the
+4. **Telegram group follow-ups (offered, not built):** a `telegram` option in the Sheet's `delivery` column for the
    owner's own posts; a pinned "today's board" message in the group; "posted by" written back to the Sheet.
-6. **Which new platform?** X / Reddit: wait for the answer.
-7. **Performance report** (views/likes/reach by platform, format, time): offered, unanswered.
-8. Not built: editing a post in place (cancel and resubmit today), per-key rate limiting on the HTTP API (MCP has one),
+5. **Which new platform?** X / Reddit: wait for the answer.
+6. **Performance report** (views/likes/reach by platform, format, time): offered, unanswered.
+7. Not built: editing a post in place (cancel and resubmit today), per-key rate limiting on the HTTP API (MCP has one),
    token vault, X/Reddit adapters. Instagram reel `rupload` returns 500 for this app (workaround: `video_url`).
-9. Optional: let the owner decide about `docker image prune` (26 GB) if disk climbs again.
+8. Optional: let the owner decide about `docker image prune` (26 GB) if disk climbs again.
 
 ## Decisions on record (do not re-litigate)
 - **Approval stays in two places:** the owner's own Sheet posts via `ready` (Posts tab); agent posts via Calendar ticks. The owner
