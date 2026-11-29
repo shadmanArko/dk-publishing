@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from dk_publishing.application.ports import (
     AdminLogin,
     Clock,
+    HandoverCards,
     MediaCatalog,
     MediaDisk,
     MediaIntake,
@@ -77,3 +78,4 @@ class ReviewServices:
     preview: MediaPreview | None = None  # None: media is named but not shown
     admin_login: AdminLogin | None = None  # None: only the signed link opens the page (ADR 0026)
     allowed_emails: frozenset[str] = frozenset()  # who may sign in with email and password
+    cards: HandoverCards | None = None  # None: no Telegram group, so no "posted by" (ADR 0027)

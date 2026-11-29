@@ -30,6 +30,7 @@ EXPECTED_TABLES = {
     "webhook_endpoints",  # where an API key wants to hear about its posts (ADR 0023)
     "webhook_deliveries",  # one queued message per event and endpoint, with its retries
     "api_content",  # content of API drafts until they are approved
+    "handover_cards",  # posts handed to the Telegram group, and who posted them (ADR 0027)
 }
 
 

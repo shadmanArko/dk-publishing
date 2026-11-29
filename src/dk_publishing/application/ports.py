@@ -65,6 +65,15 @@ class NativeScheduler(Protocol):
     def cancel(self, handle: Handle) -> None: ...
 
 
+@runtime_checkable
+class HandOver(Protocol):
+    """A publisher that can hand a post to people in the Telegram group instead of posting it
+    (`delivery: telegram`, chosen by the owner on the review page, ADR 0027)."""
+
+    def handover_only(self) -> bool:
+        """True when handing over is the only way this platform is published here."""
+
+
 class PublisherRegistry(Protocol):
     def for_platform(self, platform: str) -> Publisher: ...
 
@@ -538,6 +547,61 @@ class Notifier(Protocol):
 
     def send_photos(self, paths: Sequence[str], caption: str) -> None:
         """Deliver one or more images (as one album) with a short caption, or raise NotifyError."""
+
+
+@dataclass(frozen=True, slots=True)
+class ButtonPress:
+    """Someone in the Telegram group tapped a button under a hand-over card (ADR 0027)."""
+
+    update_id: int
+    query_id: str
+    action: str  # "posted" | "undo"
+    variant_id: str
+    who: str  # the person's display name, for the card
+
+
+@dataclass(frozen=True, slots=True)
+class HandoverCard:
+    """The message in the group that carries one post's caption and buttons."""
+
+    tenant_id: str
+    variant_id: str
+    platform: str
+    chat_id: str
+    message_id: int
+    thread_id: int | None
+    html: str  # the card as sent, so it can be redrawn with "posted by"
+    sent_at: datetime
+    posted_at: datetime | None = None
+    posted_by: str | None = None
+
+
+class HandoverCards(Protocol):
+    def record(self, card: HandoverCard) -> None: ...
+
+    def get(self, tenant_id: str, variant_id: str) -> HandoverCard | None: ...
+
+    def set_posted(
+        self, tenant_id: str, variant_id: str, by: str | None, at: datetime | None
+    ) -> HandoverCard | None:
+        """Mark the card posted (or not, with None), returning it as it is now."""
+
+    def posted(self, tenant_id: str, variant_ids: list[str]) -> dict[str, HandoverCard]:
+        """The cards of these posts, by variant id."""
+
+
+class GroupButtons(Protocol):
+    """The buttons people tap in the Telegram group."""
+
+    def presses(self) -> list[ButtonPress]: ...
+
+    def confirm(self, update_id: int) -> None:
+        """Telegram forgets every update up to and including this one."""
+
+    def answer(self, query_id: str, text: str) -> None: ...
+
+    def redraw(self, card: HandoverCard) -> None:
+        """Show the card as it is now (posted by someone, or waiting again)."""
 
 
 class AlertRepository(Protocol):

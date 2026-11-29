@@ -139,6 +139,23 @@ def notifications(context: SensorEvaluationContext, notify: NotifyResource) -> I
     yield SkipReason(f"sent {report.sent} alert(s)")
 
 
+@sensor(minimum_interval_seconds=10, default_status=DefaultSensorStatus.RUNNING)
+def group_buttons(context: SensorEvaluationContext, notify: NotifyResource) -> Iterator[SkipReason]:
+    """Taps on "I posted it" in the Telegram hand-over group (ADR 0027), handled inside the tick
+    (no job), every 10 seconds so the card changes soon after the tap."""
+    try:
+        report = notify.group_buttons()
+    except ConfigError as exc:
+        yield SkipReason(f"the Telegram group is set up incompletely: {exc}")
+        return
+    if report is None:
+        yield SkipReason("no Telegram group is set up")
+        return
+    if report.failed:
+        context.log.warning(f"group buttons: {report.failed}")
+    yield SkipReason(f"handled {report.handled} tap(s)")
+
+
 @run_failure_sensor(default_status=DefaultSensorStatus.RUNNING, minimum_interval_seconds=60)
 def failed_run_alert(context: RunFailureSensorContext, notify: NotifyResource) -> None:
     """A halted sync or a crashed job tells a person; the next failure of the same job within the

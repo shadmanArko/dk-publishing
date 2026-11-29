@@ -13,7 +13,12 @@ import httpx
 
 from dk_publishing.adapters.auth.admin_login import AdminBackendLogin, login_url_ok
 from dk_publishing.adapters.clock import SystemClock
-from dk_publishing.adapters.config.platforms import ConfigError, Mode, load_platforms
+from dk_publishing.adapters.config.platforms import (
+    ConfigError,
+    Mode,
+    PlatformSettings,
+    load_platforms,
+)
 from dk_publishing.adapters.config.review import admin_login_settings, review_settings
 from dk_publishing.adapters.config.secrets_file import SecretsFile, split_ref
 from dk_publishing.adapters.config.sheet_layout import load_sheet_layout
@@ -34,16 +39,22 @@ from dk_publishing.adapters.notify.telegram import (
 from dk_publishing.adapters.notify.telegram import (
     SetupResult,
     TelegramCredentials,
+    TelegramGroup,
     ping_heartbeat,
     run_setup,
+    setup_group,
 )
 from dk_publishing.adapters.notify.webhooks import HttpWebhookSender
+from dk_publishing.adapters.persistence.handover_cards import PostgresHandoverCards
 from dk_publishing.adapters.persistence.migrate import apply_migrations
 from dk_publishing.adapters.persistence.rehearsal import create_rehearsal_drafts
 from dk_publishing.adapters.persistence.sent_log import PostgresSentLog
 from dk_publishing.adapters.persistence.sync import new_external_id
 from dk_publishing.adapters.persistence.unit_of_work import PostgresUnitOfWork
-from dk_publishing.adapters.platforms.assisted_build import build_assisted_publisher
+from dk_publishing.adapters.platforms.assisted_build import (
+    assisted_rules,
+    build_assisted_publisher,
+)
 from dk_publishing.adapters.platforms.connect import ConnectResult, connect_from_env
 from dk_publishing.adapters.platforms.dk_file import (
     DEFAULT_PATH as DEFAULT_CONFIG_PATH,
@@ -57,6 +68,17 @@ from dk_publishing.adapters.platforms.dk_file import (
 from dk_publishing.adapters.platforms.dry_run import DryRunPublisher, PostgresLedger
 from dk_publishing.adapters.platforms.facts import FACTS
 from dk_publishing.adapters.platforms.guides import GUIDES
+from dk_publishing.adapters.platforms.handover import (
+    WELCOME,
+    GroupDesk,
+    GroupHandover,
+    OptionRules,
+    pack,
+    routed,
+    sample_card,
+    style_for,
+    topic_specs,
+)
 from dk_publishing.adapters.platforms.live import build_live_publisher, public_media
 from dk_publishing.adapters.platforms.live_test import LiveTestResult, run_live_test
 from dk_publishing.adapters.platforms.meta_check import (
@@ -90,6 +112,7 @@ from dk_publishing.application.ports import (
     ApiKeyInfo,
     DuplicateAccount,
     Notifier,
+    NotifyError,
     Publisher,
     UnitOfWork,
     WebhookEndpoint,
@@ -102,6 +125,7 @@ from dk_publishing.application.services import (
 )
 from dk_publishing.application.use_cases.api_posts import PostView
 from dk_publishing.application.use_cases.approve import approve
+from dk_publishing.application.use_cases.group_buttons import ButtonsReport, handle_buttons
 from dk_publishing.application.use_cases.media_retention import (
     GRACE,
     STOP_PERCENT,
@@ -139,20 +163,38 @@ def build_services(
     transport: httpx.BaseTransport | None = None,
 ) -> Services:
     """Wire the platforms named in config. `env` carries what live adapters need (Page id, token
-    file, Google key, media folder); without it only dry-run and off platforms can be built."""
+    file, Google key, media folder); without it only dry-run and off platforms can be built.
+    With a Telegram group set up (ADR 0027), every platform can also hand a post to the group."""
     env = env or {}
     ledger = PostgresLedger(database_url)
     publishers: dict[str, Publisher] = {}
-    live = False
+    group = build_group(env, transport)
+    live = group is not None  # a hand-over needs the files downloaded
+
+    def handover(group: TelegramGroup, settings: PlatformSettings, rules: Any, only: bool) -> Any:
+        return GroupHandover(
+            rules=rules,
+            capabilities=settings.capabilities,
+            group=group,
+            sent=PostgresSentLog(database_url),
+            cards=PostgresHandoverCards(database_url),
+            public=public_media(env),
+            only=only,
+        )
+
     for name, settings in load_platforms(platforms_config).items():
+        direct: Publisher
         if settings.mode is Mode.OFF:
             continue
         if settings.mode is Mode.LIVE:
-            publishers[name] = build_live_publisher(
+            direct = build_live_publisher(
                 name, settings, env, transport, PostgresSentLog(database_url)
             )
             live = True
         elif settings.mode is Mode.ASSISTED:
+            if group is not None:  # the group takes the hand-overs instead of your own chat
+                publishers[name] = handover(group, settings, assisted_rules(name), only=True)
+                continue
             notifier = build_notifier(env, transport)
             if notifier is None:
                 raise ConfigError(
@@ -163,21 +205,79 @@ def build_services(
                 name, settings, notifier, PostgresSentLog(database_url), public_media(env)
             )
             live = True  # the video is downloaded from Drive before it is handed over
+            continue
         elif settings.mode is Mode.DRY_RUN:
-            publishers[name] = DryRunPublisher(
-                name, settings.capabilities, ledger, clock=SystemClock()
-            )
+            direct = DryRunPublisher(name, settings.capabilities, ledger, clock=SystemClock())
         else:
             raise ConfigError(
                 f"platform {name!r} is {settings.mode.value!r} but no such adapter is built yet; "
                 "set it to dry_run, assisted, live or off"
             )
+        if group is None:
+            publishers[name] = direct
+        else:
+            rules = OptionRules(style_for(name).label, direct.validate)
+            publishers[name] = routed(direct, handover(group, settings, rules, only=False))
     return Services(
         uow=lambda: PostgresUnitOfWork(database_url),
         publishers=StaticPublisherRegistry(publishers),
         clock=SystemClock(),
         media_store=_media_store(env) if live else None,
     )
+
+
+def build_group(
+    env: Mapping[str, str], transport: httpx.BaseTransport | None = None
+) -> TelegramGroup | None:
+    """The Telegram hand-over group, or None when `telegram.group_chat_id` is empty."""
+    if not env.get("TELEGRAM_CREDENTIALS_FILE", "").strip():
+        return None
+    return TelegramCredentials(telegram_path(env)).group(transport)
+
+
+def telegram_group_setup(
+    env: Mapping[str, str],
+    platforms_config: Path = DEFAULT_PLATFORMS_CONFIG,
+    transport: httpx.BaseTransport | None = None,
+) -> SetupResult:
+    """`dk telegram group`: find the group, make a topic per platform that is on, pin the how-to."""
+    names = [n for n, p in load_platforms(platforms_config).items() if p.mode is not Mode.OFF]
+    return setup_group(telegram_path(env), topic_specs(names), WELCOME, transport=transport)
+
+
+def telegram_group_test(
+    env: Mapping[str, str],
+    platforms_config: Path = DEFAULT_PLATFORMS_CONFIG,
+    transport: httpx.BaseTransport | None = None,
+) -> SetupResult:
+    """`dk telegram group-test`: a sample card in each platform's topic."""
+    try:
+        group = build_group(env, transport)
+        if group is None:
+            return SetupResult(False, ["[FAIL] no group yet; run `make telegram-group` first"])
+        lines = []
+        for name, settings in load_platforms(platforms_config).items():
+            if settings.mode is Mode.OFF:
+                continue
+            card = sample_card(name)
+            messages = pack(card.parts)
+            thread = group.topics.get(name)
+            reply = None
+            for text in messages[:-1]:
+                reply = group.send_text(text, thread=thread, reply_to=reply)
+            group.send_text(messages[-1], thread=thread, reply_to=reply, buttons=card.buttons)
+            lines.append(f"[ok]   sample card sent to {style_for(name).label}")
+        return SetupResult(True, lines)
+    except (NotifyError, ConfigError) as exc:
+        return SetupResult(False, [f"[FAIL] {exc}"])
+
+
+def handle_group_buttons(database_url: str, env: Mapping[str, str]) -> ButtonsReport | None:
+    """Handle taps on "I posted it" in the group; None when no group is set up."""
+    group = build_group(env)
+    if group is None:
+        return None
+    return handle_buttons(GroupDesk(group), PostgresHandoverCards(database_url), SystemClock())
 
 
 def media_folder(env: Mapping[str, str]) -> Path:
@@ -623,7 +723,10 @@ DEFAULT_KEY_QUOTA_MB = 5120
 
 
 def build_review_services(
-    api: ApiServices, env: Mapping[str, str], transport: httpx.BaseTransport | None = None
+    api: ApiServices,
+    env: Mapping[str, str],
+    transport: httpx.BaseTransport | None = None,
+    database_url: str = "",
 ) -> ReviewServices | None:
     """The review page's services, or None (the page does not exist) without a usable secret and
     public address. Media previews use the tokenised public links when the server has them."""
@@ -646,6 +749,11 @@ def build_review_services(
         preview=preview,
         admin_login=AdminBackendLogin(login[0], transport) if login else None,
         allowed_emails=login[1] if login else frozenset(),
+        cards=(
+            PostgresHandoverCards(database_url)
+            if database_url and build_group(env, transport) is not None
+            else None
+        ),
     )
 
 

@@ -25,7 +25,7 @@ def approve(
 
         violations = [
             *publisher.validate(snapshot_for(variant, content)),
-            *delivery_problems(publisher, content, variant.publish_at, now),
+            *delivery_problems(publisher, content, variant.publish_at, now, owner=True),
         ]
         if violations:
             reason = "; ".join(f"{v.field}: {v.message}" for v in violations)

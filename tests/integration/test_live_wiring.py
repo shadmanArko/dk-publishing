@@ -10,7 +10,9 @@ from dk_publishing import composition
 from dk_publishing.adapters.config.platforms import ConfigError
 from dk_publishing.adapters.platforms.dry_run import DryRunPublisher
 from dk_publishing.adapters.platforms.facebook import FacebookPublisher
+from dk_publishing.adapters.platforms.handover import GroupHandover
 from dk_publishing.adapters.platforms.registry import UnknownPlatform
+from dk_publishing.application.ports import HandOver, NativeScheduler
 from tests.support.fake_graph import FakeGraph
 
 
@@ -106,3 +108,30 @@ def test_a_live_account_carries_the_platforms_own_id(conninfo: str) -> None:
     with psycopg.connect(conninfo) as conn:
         row = conn.execute("SELECT external_id FROM publishing.social_accounts").fetchone()
     assert row == ("1234567890",)
+
+
+def test_a_telegram_group_lets_every_platform_hand_over(conninfo: str, tmp_path: Path) -> None:
+    """ADR 0027: with a group, live and dry-run platforms can go either way per post, and the
+    assisted ones are handed to the group instead of the owner's own chat."""
+    telegram = tmp_path / "telegram.json"
+    telegram.write_text(
+        '{"bot_token": "1:x", "chat_id": "2", "group_chat_id": "-100",'
+        ' "group_topics": {"facebook": 3}}'
+    )
+    config = write_config(
+        tmp_path, "live", "  instagram: {mode: dry_run}\n  tiktok: {mode: assisted}\n"
+    )
+    env = {**LIVE_ENV, "TELEGRAM_CREDENTIALS_FILE": str(telegram), "MEDIA_DIR": str(tmp_path)}
+    services = composition.build_services(conninfo, config, env=env)
+    facebook = services.publishers.for_platform("facebook")
+    instagram = services.publishers.for_platform("instagram")
+    tiktok = services.publishers.for_platform("tiktok")
+    assert isinstance(facebook, HandOver) and isinstance(facebook, NativeScheduler)
+    assert isinstance(instagram, HandOver) and not instagram.handover_only()
+    assert isinstance(tiktok, GroupHandover) and tiktok.handover_only()
+    assert services.media_store is not None  # the group needs the files
+
+    plain = write_config(tmp_path, "live", "  instagram: {mode: dry_run}\n")
+    without = composition.build_services(conninfo, plain, env={**LIVE_ENV, "MEDIA_DIR": "m"})
+    assert not isinstance(without.publishers.for_platform("instagram"), HandOver)
+    assert composition.handle_group_buttons(conninfo, {}) is None

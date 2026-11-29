@@ -65,9 +65,14 @@ TEMPLATE: dict[str, Any] = {
         "allowed_emails": "",
     },
     "telegram": {
-        "_help": "Alerts and the morning digest. docs/setup/telegram.md",
+        "_help": (
+            "Alerts and the morning digest go to chat_id. docs/setup/telegram.md. The hand-over "
+            "group (group_chat_id, group_topics) is filled in by `make telegram-group`: "
+            "docs/setup/telegram-group.md"
+        ),
         "bot_token": "",
         "chat_id": "",
+        "group_chat_id": "",
     },
     "tiktok": {
         "_help": (

@@ -154,4 +154,10 @@ from the code. When you add a new kind of change, add a row to the map.
   path. At-least-once with a stable `evt_<variant>_<seq>` id, 7 attempts, signed `X-DK-Signature`, public https hosts only with the
   connection pinned to the checked IP. Never log or alert a webhook URL beyond its host; never follow redirects. Add fields to the
   payload, never rename or remove them (clients depend on it).
-
+- **Telegram hand-over group** (ADR 0027, `adapters/platforms/handover.py`): on the review page the owner routes each post
+  `🚀 direct` or `📨 Telegram group`; the choice is frozen as `delivery: telegram` by `review_drafts.with_route`. Only
+  `approve` passes `delivery_problems(owner=True)`: never let the API or the Sheet accept `telegram`, and never add it to
+  `DELIVERIES` (that changes `/v1/spec`). With `telegram.group_chat_id` set, `build_services` wraps every non-off platform
+  in `RoutedPublisher` and sends assisted ones to the group. A post routed to the group must FAIL if the group is gone,
+  never fall back to direct (guard in `prepare.py`). The `group_buttons` sensor polls `getUpdates` every 10 s, so
+  `make telegram-chat` only works on the Mac. Setup: `make telegram-group`, `docs/setup/telegram-group.md`.

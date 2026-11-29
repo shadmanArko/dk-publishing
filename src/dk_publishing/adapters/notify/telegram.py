@@ -6,6 +6,7 @@ failure is turned into a short message that names the problem, never the address
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from collections.abc import Mapping, Sequence
@@ -35,6 +36,23 @@ class TelegramCredentials:
 
     def update(self, values: Mapping[str, Any]) -> None:
         self._file.update(values)
+
+    def group(self, transport: httpx.BaseTransport | None = None) -> TelegramGroup | None:
+        """The hand-over group (ADR 0027), or None when no group_chat_id is filled in."""
+        data = self.load()
+        token = str(data.get("bot_token") or "").strip()
+        chat = str(data.get("group_chat_id") or "").strip()
+        if not chat:
+            return None
+        if not token:
+            raise ConfigError(f"{self.path} has a group_chat_id but no bot_token")
+        topics = data.get("group_topics") or {}
+        return TelegramGroup(
+            token,
+            chat,
+            topics={str(k): int(v) for k, v in topics.items() if str(v).lstrip("-").isdigit()},
+            transport=transport,
+        )
 
     def notifier(self, transport: httpx.BaseTransport | None = None) -> TelegramNotifier:
         data = self.load()
@@ -108,14 +126,17 @@ def _upload(
     data: Mapping[str, Any],
     files: Mapping[str, Any],
     transport: httpx.BaseTransport | None,
-) -> None:
+) -> Any:
     try:
         with httpx.Client(timeout=UPLOAD_TIMEOUT, transport=transport) as client:
             response = client.post(f"{API}/bot{token}/{method}", data=dict(data), files=dict(files))
     except httpx.HTTPError as exc:
         raise NotifyError(f"could not send the file to Telegram ({type(exc).__name__})") from None
     if response.status_code == 200:
-        return
+        try:
+            return response.json().get("result")
+        except ValueError:
+            return None
     try:
         description = str(response.json().get("description") or response.reason_phrase)[:200]
     except ValueError:
@@ -207,6 +228,193 @@ class TelegramNotifier:
         return str(_call(self._token, "getMe", {}, self._transport).get("username") or "?")
 
 
+def _message_id(result: Any) -> int:
+    """The id of the (first) message Telegram created."""
+    if isinstance(result, list):
+        result = result[0] if result else {}
+    if isinstance(result, dict) and "items" in result:
+        items = result["items"]
+        result = items[0] if isinstance(items, list) and items else {}
+    if isinstance(result, dict) and isinstance(result.get("message_id"), int):
+        return int(result["message_id"])
+    raise NotifyError("Telegram did not say which message it created")
+
+
+Buttons = Sequence[Sequence[Mapping[str, Any]]]  # rows of Telegram inline buttons
+
+
+class TelegramGroup:
+    """The group where posts are handed to people (ADR 0027). Plain Telegram calls; what a card
+    looks like is decided by the hand-over adapter, not here. `topics` maps a platform key to its
+    forum topic; a platform without one goes to the group's main chat."""
+
+    def __init__(
+        self,
+        token: str,
+        chat_id: str,
+        *,
+        topics: Mapping[str, int] | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self._token, self.chat_id, self._transport = token, chat_id, transport
+        self.topics = dict(topics or {})
+
+    def _call(self, method: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        return _call(self._token, method, payload, self._transport)
+
+    def _where(self, thread: int | None) -> dict[str, Any]:
+        return {"chat_id": self.chat_id, **({"message_thread_id": thread} if thread else {})}
+
+    def send_text(
+        self,
+        html: str,
+        *,
+        thread: int | None = None,
+        buttons: Buttons | None = None,
+        reply_to: int | None = None,
+    ) -> int:
+        payload: dict[str, Any] = {
+            **self._where(thread),
+            "text": html,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+        }
+        if buttons:
+            payload["reply_markup"] = {"inline_keyboard": [list(row) for row in buttons]}
+        if reply_to:
+            payload["reply_parameters"] = {
+                "message_id": reply_to,
+                "allow_sending_without_reply": True,
+            }
+        return _message_id(self._call("sendMessage", payload))
+
+    def edit(self, message_id: int, html: str, buttons: Buttons | None) -> None:
+        payload: dict[str, Any] = {
+            "chat_id": self.chat_id,
+            "message_id": message_id,
+            "text": html,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+            "reply_markup": {"inline_keyboard": [list(row) for row in buttons or []]},
+        }
+        try:
+            self._call("editMessageText", payload)
+        except NotifyError as exc:
+            if "message is not modified" not in str(exc):
+                raise
+
+    def send_video(self, path: str, caption: str, *, thread: int | None = None) -> int:
+        file = Path(path)
+        if not file.is_file():
+            raise NotifyError(f"the video {file.name} is missing")
+        if file.stat().st_size > MAX_VIDEO_BYTES:
+            raise NotifyError(f"{file.name} is over Telegram's 50 MB limit")
+        with file.open("rb") as handle:
+            result = _upload(
+                self._token,
+                "sendVideo",
+                {
+                    **self._where(thread),
+                    "caption": caption[:MAX_CAPTION],
+                    "parse_mode": "HTML",
+                    "supports_streaming": "true",
+                },
+                {"video": (file.name, handle, "video/mp4")},
+                self._transport,
+            )
+        return _message_id(result)
+
+    def send_photos(self, paths: Sequence[str], caption: str, *, thread: int | None = None) -> int:
+        files = [Path(p) for p in paths]
+        if not files or len(files) > MAX_ALBUM:
+            raise NotifyError(f"an album needs 1 to {MAX_ALBUM} images, got {len(files)}")
+        for file in files:
+            if not file.is_file():
+                raise NotifyError(f"the image {file.name} is missing")
+            if file.stat().st_size > MAX_PHOTO_BYTES:
+                raise NotifyError(f"{file.name} is over Telegram's 10 MB photo limit")
+        handles = [file.open("rb") for file in files]
+        where = {k: str(v) for k, v in self._where(thread).items()}
+        try:
+            if len(files) == 1:
+                result = _upload(
+                    self._token,
+                    "sendPhoto",
+                    {**where, "caption": caption[:MAX_CAPTION], "parse_mode": "HTML"},
+                    {"photo": (files[0].name, handles[0])},
+                    self._transport,
+                )
+            else:
+                media = [
+                    {
+                        "type": "photo",
+                        "media": f"attach://p{i}",
+                        **(
+                            {"caption": caption[:MAX_CAPTION], "parse_mode": "HTML"}
+                            if i == 0
+                            else {}
+                        ),
+                    }
+                    for i in range(len(files))
+                ]
+                result = _upload(
+                    self._token,
+                    "sendMediaGroup",
+                    {**where, "media": json.dumps(media)},
+                    {
+                        f"p{i}": (f.name, h)
+                        for i, (f, h) in enumerate(zip(files, handles, strict=True))
+                    },
+                    self._transport,
+                )
+        finally:
+            for handle in handles:
+                handle.close()
+        return _message_id(result)
+
+    def updates(self) -> list[dict[str, Any]]:
+        """Taps on buttons waiting for us. Telegram keeps them until `forget` (or 24 hours)."""
+        result = self._call("getUpdates", {"timeout": 0, "limit": 50})
+        return [u for u in result.get("items") or [] if isinstance(u, dict)]
+
+    def forget(self, update_id: int) -> None:
+        self._call("getUpdates", {"offset": update_id + 1, "limit": 1, "timeout": 0})
+
+    def answer(self, query_id: str, text: str) -> None:
+        # Too late to answer (the person already saw the card change) is harmless.
+        with contextlib.suppress(NotifyError):
+            self._call("answerCallbackQuery", {"callback_query_id": query_id, "text": text[:200]})
+
+    def create_topic(self, name: str, color: int) -> int:
+        result = self._call(
+            "createForumTopic", {"chat_id": self.chat_id, "name": name[:128], "icon_color": color}
+        )
+        thread = result.get("message_thread_id")
+        if not isinstance(thread, int):
+            raise NotifyError("Telegram did not return the new topic's id")
+        return thread
+
+    def pin(self, message_id: int) -> None:
+        self._call(
+            "pinChatMessage",
+            {"chat_id": self.chat_id, "message_id": message_id, "disable_notification": True},
+        )
+
+    def describe(self) -> dict[str, Any]:
+        """Title, whether topics are on, and what the bot may do there."""
+        chat = self._call("getChat", {"chat_id": self.chat_id})
+        me = self._call("getMe", {})
+        member = self._call("getChatMember", {"chat_id": self.chat_id, "user_id": me.get("id")})
+        return {
+            "title": str(chat.get("title") or "?"),
+            "forum": bool(chat.get("is_forum")),
+            "admin": member.get("status") in ("administrator", "creator"),
+            "topics": bool(member.get("can_manage_topics")) or member.get("status") == "creator",
+            "pin": bool(member.get("can_pin_messages")) or member.get("status") == "creator",
+            "bot": str(me.get("username") or "?"),
+        }
+
+
 _STEPS = (
     "1. In Telegram open @BotFather, send /newbot and follow the questions.\n"
     "2. Paste the token it gives you into telegram.bot_token in {file}.\n"
@@ -247,7 +455,9 @@ def run_setup(
         if command == "test":
             notifier.send("✅ <b>DK Publishing</b>: Telegram alerts are connected.")
             lines.append("[ok]   sent a test message; check your Telegram")
-        return SetupResult(True, lines)
+        group = check_group(path, transport=transport) if command == "check" else []
+        lines += group
+        return SetupResult(not any(g.startswith("[FAIL]") for g in group), lines)
     except (NotifyError, ConfigError) as exc:
         return SetupResult(False, [f"[FAIL] {exc}"])
 
@@ -277,3 +487,119 @@ def ping_heartbeat(url: str, *, transport: httpx.BaseTransport | None = None) ->
             return client.get(url).is_success
     except httpx.HTTPError:
         return False
+
+
+@dataclass(frozen=True, slots=True)
+class TopicSpec:
+    key: str  # the platform key the topic is saved under
+    name: str  # what people see: an emoji and the platform's name
+    color: int  # one of Telegram's six topic colours
+
+
+_GROUP_STEPS = (
+    "1. In Telegram create a group, e.g. 'DK Posting', with the people who post by hand.\n"
+    "2. Group settings > Topics: switch it ON (one topic per platform keeps things tidy).\n"
+    "3. Add your bot to the group and make it an admin with 'Manage topics' and 'Pin messages'.\n"
+    "4. In the group, send: /start (or any message mentioning the bot).\n"
+    "5. Run: make telegram-group"
+)
+
+
+def setup_group(
+    path: Path | str,
+    topics: Sequence[TopicSpec],
+    welcome: str,
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> SetupResult:
+    """Find the hand-over group, check what the bot may do there, make one topic per platform and
+    pin a short guide. Safe to run again: it only adds what is missing."""
+    credentials = TelegramCredentials(path)
+    data = credentials.load()
+    token = str(data.get("bot_token") or "").strip()
+    if not token:
+        return SetupResult(
+            False, ["[FAIL] bot_token is empty; set up the bot first (make telegram-init)"]
+        )
+    lines: list[str] = []
+    try:
+        chat_id = str(data.get("group_chat_id") or "").strip()
+        if not chat_id:
+            found = _find_group(token, transport)
+            if found is None:
+                return SetupResult(False, ["[FAIL] no group found yet. Steps:", _GROUP_STEPS])
+            chat_id, title = found
+            credentials.update({"group_chat_id": chat_id})
+            lines.append(f"[did]  saved the group '{title}'")
+        group = credentials.group(transport)
+        if group is None:
+            raise ConfigError("the group id was not saved")
+        info = group.describe()
+        lines.append(f"[ok]   @{info['bot']} is in '{info['title']}'")
+        if not info["admin"]:
+            lines.append("[warn] the bot is not an admin there: make it one (Manage topics, Pin)")
+        saved = dict(group.topics)
+        if not info["forum"]:
+            lines.append(
+                "[warn] Topics are off in this group, so every platform shares one chat. "
+                "Switch Topics on in the group settings and run this again."
+            )
+        elif not info["topics"]:
+            lines.append("[warn] the bot may not manage topics; give it that admin right")
+        else:
+            for spec in topics:
+                if spec.key in saved:
+                    continue
+                saved[spec.key] = group.create_topic(spec.name, spec.color)
+                lines.append(f"[did]  created the topic {spec.name}")
+            credentials.update({"group_topics": saved})
+        if not data.get("group_welcome_id"):
+            message = group.send_text(welcome)
+            credentials.update({"group_welcome_id": message})
+            if info["pin"]:
+                group.pin(message)
+            lines.append(
+                "[did]  posted the how-to message" + (" and pinned it" if info["pin"] else "")
+            )
+        lines.append("Next: make telegram-group-test (a sample card), then make deploy-secrets")
+        return SetupResult(True, lines)
+    except (NotifyError, ConfigError) as exc:
+        return SetupResult(False, [*lines, f"[FAIL] {exc}"])
+
+
+def _find_group(token: str, transport: httpx.BaseTransport | None) -> tuple[str, str] | None:
+    result = _call(
+        token,
+        "getUpdates",
+        {"limit": 100, "allowed_updates": ["message", "my_chat_member", "callback_query"]},
+        transport,
+    )
+    found: dict[str, str] = {}
+    for update in result.get("items") or []:
+        for kind in ("message", "my_chat_member"):
+            event = update.get(kind) or {}
+            chat = event.get("chat") or {}
+            if chat.get("type") in ("group", "supergroup") and "id" in chat:
+                found[str(chat["id"])] = str(chat.get("title") or "the group")
+            moved = event.get("migrate_to_chat_id")
+            if moved:  # topics turned the group into a supergroup with a new id
+                found.pop(str(chat.get("id")), None)
+                found[str(moved)] = str(chat.get("title") or "the group")
+    supergroups = [(k, v) for k, v in found.items() if k.startswith("-100")]
+    pick = supergroups or list(found.items())
+    return pick[-1] if pick else None
+
+
+def check_group(path: Path | str, *, transport: httpx.BaseTransport | None = None) -> list[str]:
+    """`check-setup` lines for the hand-over group; empty when no group is configured."""
+    try:
+        group = TelegramCredentials(path).group(transport)
+        if group is None:
+            return []
+        info = group.describe()
+    except (NotifyError, ConfigError) as exc:
+        return [f"[FAIL] telegram group: {exc}"]
+    line = f"[ok]   telegram group '{info['title']}': {len(group.topics)} topic(s)"
+    if not info["admin"]:
+        return [line, "[warn] telegram group: the bot is not an admin there"]
+    return [line]

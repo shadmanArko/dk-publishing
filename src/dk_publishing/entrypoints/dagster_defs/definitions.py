@@ -33,6 +33,7 @@ from dk_publishing.entrypoints.dagster_defs.schedules import (
 from dk_publishing.entrypoints.dagster_defs.sensors import (
     due_actions,
     failed_run_alert,
+    group_buttons,
     notifications,
     sheet_changed,
     webhook_delivery,
@@ -67,6 +68,7 @@ def build_definitions(
             notifications,
             failed_run_alert,
             webhook_delivery,
+            group_buttons,
         ],
         schedules=[
             housekeeping_schedule,

@@ -106,3 +106,9 @@ make deploy-secrets
 Repeat `--allow-email` for each person. Then open `https://YOUR-PUBLISH-ADDRESS/review/login` and sign in. Wrong
 password, or an email that is not on the list, gives the same message on purpose. To remove someone, run the first
 command again with only the emails that should stay (it replaces the list), then `make deploy-secrets`.
+
+## Optional: the Telegram hand-over group
+
+To choose, per post, between publishing directly and handing the post to a Telegram group of people who post by hand,
+set up the group once: `docs/setup/telegram-group.md` (`make telegram-group`, `make telegram-group-test`,
+`make deploy-secrets`). The page then shows the switch under every waiting post. ADR 0027 says why and how.

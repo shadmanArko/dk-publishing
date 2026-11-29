@@ -13,8 +13,15 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from dk_publishing.application.ports import MediaPreview, SyncVariant
+from dk_publishing.application.ports import (
+    HandOver,
+    HandoverCard,
+    HandoverCards,
+    MediaPreview,
+    SyncVariant,
+)
 from dk_publishing.application.services import Services
+from dk_publishing.application.use_cases._common import HANDOVER, delivery_of
 from dk_publishing.application.use_cases.api_posts import STATE
 from dk_publishing.application.use_cases.review_drafts import (
     MIN_LEAD,
@@ -32,6 +39,8 @@ VIDEO_TYPES = (".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv")
 GENERAL_FIELDS = ("format", "caption", "media")  # everything else a variant carries is an option
 MAX_DECISIONS = 100  # one tap never decides more than this
 APPROVABLE = (S.DRAFT, S.PENDING_APPROVAL)
+DIRECT = "platform"  # the review page's word for "publish it on the platform as usual"
+GROUP = HANDOVER  # "hand it to the Telegram group" (ADR 0027)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +67,10 @@ class VariantCard:
     can_approve: bool
     can_reject: bool
     note: str  # why a waiting post cannot be approved, or what went wrong
+    routes: tuple[str, ...] = (DIRECT,)  # where it may go: DIRECT and/or HANDOVER (ADR 0027)
+    route: str = DIRECT  # where it goes (or went)
+    posted_by: str = ""  # handed over and someone in the group tapped "I posted it"
+    posted_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,9 +147,27 @@ def _note(sv: SyncVariant, now: datetime) -> str:
     return ""
 
 
-def _card(sv: SyncVariant, now: datetime) -> VariantCard:
+def routes_for(services: Services, platform: str) -> tuple[str, ...]:
+    """Where a post on this platform can go: published as usual, handed to the Telegram group,
+    or both (the owner picks)."""
+    try:
+        publisher = services.publishers.for_platform(platform)
+    except KeyError:
+        return (DIRECT,)
+    if not isinstance(publisher, HandOver):
+        return (DIRECT,)
+    return (HANDOVER,) if publisher.handover_only() else (DIRECT, HANDOVER)
+
+
+def _card(
+    sv: SyncVariant,
+    now: datetime,
+    routes: tuple[str, ...] = (DIRECT,),
+    handed: HandoverCard | None = None,
+) -> VariantCard:
     content: Mapping[str, Any] = sv.content or {}
     media = content.get("media") or []
+    route = HANDOVER if routes == (HANDOVER,) or delivery_of(content) == HANDOVER else DIRECT
     return VariantCard(
         variant_id=sv.variant.id,
         platform=sv.variant.platform,
@@ -154,6 +185,10 @@ def _card(sv: SyncVariant, now: datetime) -> VariantCard:
         can_approve=_can_approve(sv, now),
         can_reject=awaiting(sv),
         note=_note(sv, now),
+        routes=routes,
+        route=route,
+        posted_by=(handed.posted_by or "") if handed else "",
+        posted_at=handed.posted_at if handed else None,
     )
 
 
@@ -177,7 +212,11 @@ def _media(members: Sequence[SyncVariant], preview: MediaPreview | None) -> tupl
 
 
 def load_day(
-    services: Services, tenant_id: str, day: date, preview: MediaPreview | None = None
+    services: Services,
+    tenant_id: str,
+    day: date,
+    preview: MediaPreview | None = None,
+    cards: HandoverCards | None = None,
 ) -> DayReview:
     """Every agent post with a slot on this Berlin day, grouped by idea (post_key)."""
     now = services.clock.now()
@@ -188,7 +227,10 @@ def load_day(
     for sv in agent:
         if berlin_day(sv.variant.publish_at) == day:
             ideas.setdefault(sv.post_key, []).append(sv)
-    cards = []
+    routes = {sv.variant.platform: routes_for(services, sv.variant.platform) for sv in agent}
+    shown = [sv.variant.id for members in ideas.values() for sv in members]
+    handed = cards.posted(tenant_id, shown) if cards is not None else {}
+    found = []
     for key, members in ideas.items():
         members.sort(key=lambda v: (v.variant.publish_at, v.variant.platform))
         elsewhere = sorted(
@@ -198,17 +240,20 @@ def load_day(
                 if v.post_key == key and berlin_day(v.variant.publish_at) != day
             }
         )
-        cards.append(
+        found.append(
             IdeaCard(
                 post_key=key,
                 created_by=members[0].created_by or "",
-                variants=tuple(_card(v, now) for v in members),
+                variants=tuple(
+                    _card(v, now, routes[v.variant.platform], handed.get(v.variant.id))
+                    for v in members
+                ),
                 media=_media(members, preview),
                 other_days=tuple(elsewhere),
             )
         )
-    cards.sort(key=lambda c: (c.variants[0].slot, c.post_key))
-    return DayReview(day, tuple(cards))
+    found.sort(key=lambda c: (c.variants[0].slot, c.post_key))
+    return DayReview(day, tuple(found))
 
 
 def waiting_on(services: Services, tenant_id: str, day: date) -> int:
@@ -226,13 +271,28 @@ def decide(
     *,
     approve: bool,
     actor: Actor = PAGE_ACTOR,
+    routes: Mapping[str, str] | None = None,
+    everything_to: str | None = None,
 ) -> Decided:
     """Approve or reject exactly these variants (what the owner saw), through the same function
-    the Sheet's tick boxes use. A variant that is no longer waiting is counted, not touched."""
+    the Sheet's tick boxes use. A variant that is no longer waiting is counted, not touched.
+
+    `routes` (variant id -> DIRECT or HANDOVER) is where each approved post goes; `everything_to`
+    sends every chosen post that can go there to that route instead (the "all to the group" button).
+    """
     wanted = set(variant_ids[:MAX_DECISIONS])
     with services.uow() as uow:
         every = uow.sync.variants(tenant_id)
     chosen = [v for v in every if v.variant.id in wanted and v.source == "agent"]
+    deliveries: dict[str, str] = {}
+    for v in chosen:
+        allowed = routes_for(services, v.variant.platform)
+        asked = everything_to or (routes or {}).get(v.variant.id) or ""
+        pick = asked if asked in allowed else (HANDOVER if allowed == (HANDOVER,) else "")
+        if pick == HANDOVER and allowed != (HANDOVER,):
+            deliveries[v.variant.id] = HANDOVER
+        elif pick == DIRECT:
+            deliveries[v.variant.id] = DIRECT
     decisions = [
         CalendarDecision(
             0, v.post_key, v.variant.platform, v.account_name or "", approve, not approve
@@ -240,7 +300,13 @@ def decide(
         for v in chosen
     ]
     report = review_drafts(
-        services, tenant_id, decisions, every, actor=actor, where="the review page"
+        services,
+        tenant_id,
+        decisions,
+        every,
+        actor=actor,
+        where="the review page",
+        routes=deliveries,
     )
     done = report.approved + report.rejected
     already = max(0, len(wanted) - done - len(report.problems))
