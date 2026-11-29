@@ -189,9 +189,16 @@ class ApiRepository(Protocol):
     def touch_key(self, key_id: str, at: datetime) -> None: ...
 
     def add_media(
-        self, tenant_id: str, filename: str, sha256: str, size: int, created_by: str
+        self,
+        tenant_id: str,
+        filename: str,
+        sha256: str,
+        size: int,
+        created_by: str,
+        at: datetime,
     ) -> str:
-        """Returns the media id."""
+        """Returns the media id. `at` is the application's clock, like every other time the
+        retention rules compare (never the database's own `now()`)."""
 
     def media(self, tenant_id: str, ids: Sequence[str]) -> dict[str, UploadedMedia]:
         """The known ones among `ids`, by id."""
@@ -274,8 +281,15 @@ class WebhookCandidate:
 
 class WebhookRepository(Protocol):
     def add_endpoint(
-        self, tenant_id: str, key_id: str, url: str, secret: str, events: Sequence[str]
-    ) -> WebhookEndpoint: ...
+        self,
+        tenant_id: str,
+        key_id: str,
+        url: str,
+        secret: str,
+        events: Sequence[str],
+        at: datetime,
+    ) -> WebhookEndpoint:
+        """`at` is the application's clock: events are compared with it (`e.at >= created_at`)."""
 
     def endpoints(self, tenant_id: str, key_id: str | None = None) -> list[WebhookEndpoint]:
         """All endpoints, or one key's. Newest first. The secret is never returned."""

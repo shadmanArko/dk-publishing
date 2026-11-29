@@ -206,8 +206,15 @@ class PostgresVariantRepository:
         return True
 
     def last_change(self) -> str:
-        row = self._conn.execute("SELECT max(updated_at) FROM publishing.variants").fetchone()
-        return "" if row is None or row[0] is None else row[0].isoformat()
+        """A marker that changes whenever any post is added or changes state. It is compared for
+        equality only: every transition bumps a version, so the sum moves even when the new
+        `updated_at` is not later than the newest one (clock skew, a backdated event)."""
+        row = self._conn.execute(
+            "SELECT max(updated_at), count(*), coalesce(sum(version), 0) FROM publishing.variants"
+        ).fetchone()
+        if row is None or row[0] is None:
+            return ""
+        return f"{row[0].isoformat()}/{row[1]}/{row[2]}"
 
     def due(self, now: datetime, limit: int) -> list[DueAction]:
         rows = self._conn.execute(

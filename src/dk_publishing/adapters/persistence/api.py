@@ -68,12 +68,19 @@ class PostgresApiRepository:
         )
 
     def add_media(
-        self, tenant_id: str, filename: str, sha256: str, size: int, created_by: str
+        self,
+        tenant_id: str,
+        filename: str,
+        sha256: str,
+        size: int,
+        created_by: str,
+        at: datetime,
     ) -> str:
         row = self._conn.execute(
-            """INSERT INTO publishing.api_media (tenant_id, filename, sha256, bytes, created_by)
-               VALUES (%s, %s, %s, %s, %s) RETURNING id::text""",
-            (tenant_id, filename, sha256, size, created_by),
+            """INSERT INTO publishing.api_media
+                 (tenant_id, filename, sha256, bytes, created_by, created_at)
+               VALUES (%s, %s, %s, %s, %s, %s) RETURNING id::text""",
+            (tenant_id, filename, sha256, size, created_by, at),
         ).fetchone()
         assert row is not None
         return str(row[0])

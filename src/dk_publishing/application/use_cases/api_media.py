@@ -9,7 +9,12 @@ from dk_publishing.application.services import ApiServices
 def register_media(api: ApiServices, stored: StoredFile, *, created_by: str) -> UploadedMedia:
     with api.core.uow() as uow:
         media_id = uow.api.add_media(
-            api.tenant_id, stored.filename, stored.sha256, stored.size, created_by
+            api.tenant_id,
+            stored.filename,
+            stored.sha256,
+            stored.size,
+            created_by,
+            api.core.clock.now(),
         )
         uow.commit()
     return UploadedMedia(media_id, stored.filename, stored.sha256, stored.size)
