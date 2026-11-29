@@ -8,13 +8,14 @@ the same `approve` use case as everywhere else, so the content is validated and 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 
 from dk_publishing.application.ports import SyncVariant
 from dk_publishing.application.services import Services
-from dk_publishing.application.use_cases._common import move
+from dk_publishing.application.use_cases._common import HANDOVER, move
 from dk_publishing.application.use_cases.approve import approve
 from dk_publishing.application.use_cases.results import RunResult
 from dk_publishing.domain.model import Actor, ActorKind
@@ -36,6 +37,16 @@ class ReviewReport:
     problems: list[str] = field(default_factory=list)
 
 
+def with_route(content: Mapping[str, Any], route: str | None) -> Mapping[str, Any]:
+    """The content to freeze, with the owner's choice of where it goes (ADR 0027): "telegram"
+    hands it to the group; "platform" publishes it as the agent asked (never via the group)."""
+    if route == HANDOVER:
+        return {**content, "delivery": HANDOVER}
+    if route == "platform" and content.get("delivery") == HANDOVER:
+        return {k: v for k, v in content.items() if k != "delivery"}
+    return content
+
+
 def awaiting(sv: SyncVariant) -> bool:
     return sv.source == "agent" and sv.variant.status in WAITING
 
@@ -48,9 +59,12 @@ def review_drafts(
     *,
     actor: Actor = SHEET_ACTOR,
     where: str = "the Sheet",
+    routes: Mapping[str, str] | None = None,
 ) -> ReviewReport:
     """Apply each decision to the matching agent post that is still waiting. `actor` and `where`
-    only say who decided and where, in the post's history; the rules are the same everywhere."""
+    only say who decided and where, in the post's history; the rules are the same everywhere.
+    `routes` (variant id -> "platform" | "telegram") is the owner's choice of where an approved
+    post goes, from the review page (ADR 0027); without one, the post's own `delivery` stands."""
     report = ReviewReport()
     found = {(v.post_key, v.variant.platform, v.account_name or ""): v for v in variants}
     for d in decisions:
@@ -63,7 +77,7 @@ def review_drafts(
         elif d.reject:
             _reject(services, sv, report, label, actor, where)
         else:
-            _approve(services, sv, report, label, actor)
+            _approve(services, sv, report, label, actor, (routes or {}).get(sv.variant.id))
     return report
 
 
@@ -87,7 +101,12 @@ def _reject(
 
 
 def _approve(
-    services: Services, sv: SyncVariant, report: ReviewReport, label: str, actor: Actor
+    services: Services,
+    sv: SyncVariant,
+    report: ReviewReport,
+    label: str,
+    actor: Actor,
+    route: str | None = None,
 ) -> None:
     if sv.variant.status is S.INVALID:
         report.problems.append(
@@ -102,6 +121,7 @@ def _approve(
     if content is None:
         report.problems.append(f"{label}: the submitted content is missing; reject it.")
         return
+    content = with_route(content, route)
     outcome, violations = approve(services, sv.variant.id, content, actor)
     if outcome is RunResult.APPROVED:
         report.approved += 1

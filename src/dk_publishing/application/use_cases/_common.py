@@ -7,7 +7,13 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from dk_publishing.application.ports import Handle, NativeScheduler, Publisher, UnitOfWork
+from dk_publishing.application.ports import (
+    Handle,
+    HandOver,
+    NativeScheduler,
+    Publisher,
+    UnitOfWork,
+)
 from dk_publishing.application.use_cases.results import RunResult
 from dk_publishing.domain import errors
 from dk_publishing.domain.attempt import Outcome, Phase
@@ -22,7 +28,8 @@ SCHEDULER = Actor(ActorKind.SYSTEM, "scheduler")
 S = VariantStatus
 
 
-DELIVERIES = ("direct", "native")
+DELIVERIES = ("direct", "native")  # what a row or an agent may ask for
+HANDOVER = "telegram"  # the owner's choice on the review page only (ADR 0027)
 
 
 def delivery_of(content: Mapping[str, Any] | None) -> str:
@@ -35,10 +42,20 @@ def planning_caps(publisher: Publisher, content: Mapping[str, Any] | None) -> Ca
 
 
 def delivery_problems(
-    publisher: Publisher, content: Mapping[str, Any], publish_at: datetime, now: datetime
+    publisher: Publisher,
+    content: Mapping[str, Any],
+    publish_at: datetime,
+    now: datetime,
+    *,
+    owner: bool = False,
 ) -> list[Violation]:
-    """Plain-language reasons the chosen delivery cannot work, checked before approval."""
+    """Plain-language reasons the chosen delivery cannot work, checked before approval.
+    `owner`: the owner is approving, who alone may route a post to the Telegram group."""
     delivery = delivery_of(content)
+    if delivery == HANDOVER and owner:
+        if isinstance(publisher, HandOver):
+            return []
+        return [Violation("delivery", "The Telegram group is not set up for this platform.")]
     if delivery not in DELIVERIES:
         return [Violation("delivery", f"delivery must be one of: {', '.join(DELIVERIES)}.")]
     if delivery != "native":

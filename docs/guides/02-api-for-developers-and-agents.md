@@ -466,6 +466,13 @@ video or photos once per idea, and under it each platform with its caption, form
 - **Approve this idea / Reject this idea**: all platforms of that idea.
 - **Approve / Reject** under one platform's caption: that platform only.
 
+**Where each post goes (when the Telegram hand-over group is set up).** Under every waiting post there is a switch:
+**🚀 Publish directly** (the system posts it at its time, as before) or **📨 Telegram group** (at its time, the video and
+a ready-to-copy card arrive in the platform's topic of your Telegram group, and someone there posts it by hand and taps
+**✅ I posted it**). The top has a second button, **Approve all, every one to the Telegram group**. TikTok and LinkedIn
+always go to the group, so they show *📨 Telegram group* without a switch. Once someone taps ✅ in the group, the page
+shows *✅ Posted by <name>*. Setting up the group: `docs/setup/telegram-group.md`. Without a group there is no switch.
+
 An approved post goes into the normal schedule, exactly as if you had ticked `approve` in the Calendar. A rejected
 post is cancelled, and the agent has to send a new one. A post whose time has already passed, or that a platform's rules
 refused, has no approve button, only reject. If something changed meanwhile (you approved it in the Sheet a minute ago),
@@ -480,6 +487,8 @@ it does not exist at all, the Telegram line is missing and the Calendar's `watch
 
 **For agent builders**
 - Agents have no access to the page and never need approval rights; the page records the owner as the decider.
+- Where a post goes (direct or the owner's Telegram group) is the owner's choice on the page. An agent cannot ask for
+  the group: `delivery` still takes only `direct` or `native`.
 - One `post_key` = one idea; put one variant per platform in it. The page groups by `post_key` and shows the key's name
   (`by`), the caption, `options`, the slot and each distinct file once.
 - Files are shown from the upload for a week after the post is done (ADR 0021). A removed file shows its name instead.

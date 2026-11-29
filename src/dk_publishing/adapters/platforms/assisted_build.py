@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from dk_publishing.adapters.config.platforms import ConfigError, PlatformSettings
 from dk_publishing.adapters.media.public import PublicMedia
-from dk_publishing.adapters.platforms.assisted import SentLog
-from dk_publishing.adapters.platforms.linkedin import build_linkedin
-from dk_publishing.adapters.platforms.tiktok import build_tiktok
+from dk_publishing.adapters.platforms.assisted import AssistedRules, SentLog
+from dk_publishing.adapters.platforms.linkedin import LinkedInRules, build_linkedin
+from dk_publishing.adapters.platforms.tiktok import TikTokRules, build_tiktok
 from dk_publishing.application.ports import Notifier, Publisher
+
+
+def assisted_rules(name: str) -> AssistedRules:
+    """What a hand-over card for this platform checks and shows."""
+    if name == "tiktok":
+        return TikTokRules()
+    if name == "linkedin":
+        return LinkedInRules()
+    raise ConfigError(f"platform {name!r} is assisted but has no hand-over rules yet")
 
 
 def build_assisted_publisher(

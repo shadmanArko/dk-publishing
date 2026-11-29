@@ -20,7 +20,7 @@ def build_app() -> FastAPI:
     if not database_url:
         raise ConfigError("DATABASE_URL is required and has no default.")
     api = composition.build_api_services(database_url, env)
-    review = composition.build_review_services(api, env)
+    review = composition.build_review_services(api, env, database_url=database_url)
     if review is not None:
         # The sign-in link carries a token in its address: keep it out of the access log.
         logging.getLogger("uvicorn.access").addFilter(HideLinkToken())

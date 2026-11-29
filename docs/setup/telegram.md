@@ -15,7 +15,10 @@ You then get: an alert when a post fails, misses its slot or ends up uncertain; 
 job such as the Sheet sync fails; and a digest at 08:00 Berlin time with today's posts, yesterday's
 results and anything needing you (for example a token about to expire).
 
-**Group instead of a private chat:** add the bot to the group, send a message there, then paste the
+**A group where posts are handed to people to post by hand:** that is a separate group with one topic per platform,
+set up with `make telegram-group`. See `docs/setup/telegram-group.md`.
+
+**Alerts in a group instead of a private chat:** add the bot to the group, send a message there, then paste the
 group's id (a negative number) into `telegram.chat_id` by hand.
 
 **Dead-man's switch (optional):** create a check at [healthchecks.io](https://healthchecks.io) with a

@@ -7,6 +7,7 @@ what makes a post approvable. Not part of the OpenAPI document: this is a page, 
 No `from __future__ import annotations` here: FastAPI reads parameter annotations at runtime.
 """
 
+import functools
 import logging
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
@@ -181,17 +182,25 @@ def review_router(
         if not tokens.csrf_ok(services.secret, claims, supplied):
             limits.record(source(request), moment)
             return _html(pages.refused("The form was out of date. Open the page again."), 403)
-        action = (form.get("do") or [""])[0]
-        ids = [i for i in form.get("v", []) if i]
+        action, ids, everything_to = _decision(form)
         if action not in ("approve", "reject") or not ids:
             return _html(pages.refused("There was nothing to approve or reject."), 400)
+        routes = {
+            key.removeprefix("route:"): values[0]
+            for key, values in form.items()
+            if key.startswith("route:") and values
+        }
         done = await run_in_threadpool(
-            daily_review.decide,
-            services.core,
-            services.tenant_id,
-            ids,
-            approve=action == "approve",
-            actor=Actor(ActorKind.HUMAN, f"review:{claims.who}") if claims.who else PAGE_ACTOR,
+            functools.partial(
+                daily_review.decide,
+                services.core,
+                services.tenant_id,
+                ids,
+                approve=action == "approve",
+                actor=Actor(ActorKind.HUMAN, f"review:{claims.who}") if claims.who else PAGE_ACTOR,
+                routes=routes,
+                everything_to=everything_to,
+            )
         )
         day = _day((form.get("day") or [""])[0], _today(services))
         return _html(await _render(services, claims, day, done, who=claims.who))
@@ -278,6 +287,19 @@ def _valid_day(text: str) -> bool:
     return True
 
 
+def _decision(form: dict[str, list[str]]) -> tuple[str, list[str], str | None]:
+    """(action, variant ids, route for all) from the button pressed. The page's buttons send
+    `pick=<action>:<id>,<id>`; `do` + `v` is the older form, still accepted."""
+    pick = (form.get("pick") or [""])[0]
+    if pick:
+        action, _, rest = pick.partition(":")
+        everything_to = None
+        if action == "approve-group":
+            action, everything_to = "approve", daily_review.GROUP
+        return action, [i for i in rest.split(",") if i], everything_to
+    return (form.get("do") or [""])[0], [i for i in form.get("v", []) if i], None
+
+
 async def _render(
     services: ReviewServices,
     claims: tokens.Claims,
@@ -286,7 +308,12 @@ async def _render(
     who: str = "",
 ) -> str:
     view = await run_in_threadpool(
-        daily_review.load_day, services.core, services.tenant_id, day, services.preview
+        daily_review.load_day,
+        services.core,
+        services.tenant_id,
+        day,
+        services.preview,
+        services.cards,
     )
     csrf = tokens.csrf_token(services.secret, claims)
     return pages.review_page(view, _today(services).isoformat(), csrf, done, who)

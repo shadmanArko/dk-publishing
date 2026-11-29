@@ -8,6 +8,8 @@ from datetime import timedelta
 from html import escape
 
 from dk_publishing.application.use_cases.daily_review import (
+    DIRECT,
+    GROUP,
     DayReview,
     Decided,
     IdeaCard,
@@ -36,9 +38,9 @@ STATE_LABEL = {
 
 STYLE = """
 :root{color-scheme:light dark;--bg:#faf7f2;--card:#fff;--ink:#241c15;--mute:#6b6055;--line:#e4dccf;
---ok:#1f7a3d;--okink:#fff;--no:#a32b22;--accent:#7a4b1f}
+--ok:#1f7a3d;--okink:#fff;--no:#a32b22;--accent:#7a4b1f;--tg:#2481cc}
 @media (prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c17;--ink:#f1e9de;--mute:#a89b8c;
---line:#3a3128;--ok:#3aa862;--okink:#08170d;--no:#e0645a;--accent:#d9a066}}
+--line:#3a3128;--ok:#3aa862;--okink:#08170d;--no:#e0645a;--accent:#d9a066;--tg:#5aa9e6}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:46rem;margin:0 auto;padding:1rem 1rem 6rem}
@@ -81,6 +83,20 @@ button.big{width:100%;font-size:1.1rem;min-height:3.4rem}
 .banner.bad{border-color:var(--no)}
 .banner ul{margin:.3rem 0 0;padding-left:1.2rem}
 .empty{color:var(--mute);margin:2rem 0;text-align:center}
+.route{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:.6rem 0;border:1px solid var(--line);
+border-radius:.8rem;padding:3px;min-width:0;background:var(--bg)}
+.route legend{font-size:.85rem;color:var(--mute);padding:0 .2rem;float:left;width:100%;
+grid-column:1/-1;margin-bottom:.3rem}
+.route input{position:absolute;opacity:0;width:1px;height:1px}
+.route label{display:flex;align-items:center;justify-content:center;text-align:center;gap:.3rem;
+padding:.5rem .4rem;border-radius:.6rem;cursor:pointer;font-size:.92rem;min-height:2.7rem;
+color:var(--mute)}
+.route input:checked+label{background:var(--accent);color:var(--bg);font-weight:600;
+box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.route input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+.chip.tg{border-color:var(--tg);color:var(--tg)}
+.chip.done{border-color:var(--ok);color:var(--ok)}
+button.tg{background:var(--tg);color:#fff;border-color:var(--tg)}
 .plain{max-width:34rem;margin:3rem auto;padding:0 1rem}
 """
 
@@ -170,18 +186,14 @@ def refused(why: str) -> str:
 # --- the review page ---------------------------------------------------------------------------
 
 
-def _form(
-    action: str, ids: tuple[str, ...], label: str, css: str, csrf: str, day: str, big: bool = False
-) -> str:
+def _button(action: str, ids: tuple[str, ...], label: str, css: str, big: bool = False) -> str:
+    """A button of the page's one form: it sends `pick=<action>:<ids>` plus every route choice."""
     if not ids:
         return ""
-    fields = "".join(f'<input type="hidden" name="v" value="{_h(i)}">' for i in ids)
+    value = f"{action}:{','.join(ids)}"
     return (
-        f'<form method="post" action="/review/decide">'
-        f'<input type="hidden" name="csrf" value="{_h(csrf)}">'
-        f'<input type="hidden" name="day" value="{_h(day)}">'
-        f'<input type="hidden" name="do" value="{action}">{fields}'
-        f'<button class="{css}{" big" if big else ""}">{_h(label)}</button></form>'
+        f'<button name="pick" value="{_h(value)}" class="{css}{" big" if big else ""}">'
+        f"{_h(label)}</button>"
     )
 
 
@@ -207,7 +219,31 @@ def _media(item: MediaShown) -> str:
     )
 
 
-def _variant(card: VariantCard, csrf: str, day: str) -> str:
+ROUTE_LABEL = {DIRECT: "🚀 Publish directly", GROUP: "📨 Telegram group"}
+
+
+def _route(card: VariantCard) -> str:
+    """Where this post goes: a choice while it waits (when both are possible), a chip after."""
+    if card.can_approve and len(card.routes) > 1:
+        vid = _h(card.variant_id)
+        options = "".join(
+            f'<input type="radio" id="r-{vid}-{r}" name="route:{vid}" value="{r}"'
+            f"{' checked' if r == card.route else ''}>"
+            f'<label for="r-{vid}-{r}">{ROUTE_LABEL[r]}</label>'
+            for r in card.routes
+        )
+        legend = "<legend>When approved, send it to</legend>"
+        return f'<fieldset class="route">{legend}{options}</fieldset>'
+    if card.posted_by:
+        when = f" · {utc_to_berlin(card.posted_at):%H:%M}" if card.posted_at else ""
+        return f'<span class="chip done">✅ Posted by {_h(card.posted_by)}{when}</span>'
+    if card.route == GROUP and (GROUP in card.routes or card.state != "awaiting_approval"):
+        word = "Handed to the Telegram group" if card.state == "published" else "📨 Telegram group"
+        return f'<span class="chip tg">{word}</span>'
+    return ""
+
+
+def _variant(card: VariantCard) -> str:
     label = STATE_LABEL.get(card.state, card.state)
     waiting = card.state == "awaiting_approval"
     name = card.platform.capitalize()
@@ -215,14 +251,10 @@ def _variant(card: VariantCard, csrf: str, day: str) -> str:
     account = f" · {_h(card.account)}" if card.account else ""
     options = "".join(f"<dt>{_h(k)}</dt><dd>{_h(v)}</dd>" for k, v in card.options)
     files = f" · {_h(', '.join(card.media_names))}" if card.media_names else ""
-    buttons = _form(
-        "approve",
-        (card.variant_id,) if card.can_approve else (),
-        "Approve",
-        "yes",
-        csrf,
-        day,
-    ) + _form("reject", (card.variant_id,) if card.can_reject else (), "Reject", "no", csrf, day)
+    buttons = _button(
+        "approve", (card.variant_id,) if card.can_approve else (), "Approve", "yes"
+    ) + _button("reject", (card.variant_id,) if card.can_reject else (), "Reject", "no")
+    route = _route(card)
     return (
         f'<div class="v"><h3><span>{_h(name)}{fmt}</span>'
         f'<span class="meta">{_h(_when(card))} Berlin{account}{files}</span>'
@@ -230,11 +262,12 @@ def _variant(card: VariantCard, csrf: str, day: str) -> str:
         f'<p class="cap">{_h(card.caption) if card.caption else "(no caption)"}</p>'
         f"{'<dl class=opt>' + options + '</dl>' if options else ''}"
         f"{f'<p class=note>{_h(card.note)}</p>' if card.note else ''}"
+        f"{route}"
         f"{f'<div class=row>{buttons}</div>' if buttons else ''}</div>"
     )
 
 
-def _idea(idea: IdeaCard, csrf: str, day: str) -> str:
+def _idea(idea: IdeaCard) -> str:
     media = "".join(_media(m) for m in idea.media) or (
         '<div class="nomedia">This post has no media (text only).</div>'
     )
@@ -245,14 +278,12 @@ def _idea(idea: IdeaCard, csrf: str, day: str) -> str:
     count = len(idea.approvable)
     all_buttons = ""
     if count > 1:
-        all_buttons = _form(
-            "approve", idea.approvable, f"Approve this idea ({count})", "yes", csrf, day
-        )
+        all_buttons = _button("approve", idea.approvable, f"Approve this idea ({count})", "yes")
     if len(idea.rejectable) > 1:
-        all_buttons += _form(
-            "reject", idea.rejectable, f"Reject this idea ({len(idea.rejectable)})", "no", csrf, day
+        all_buttons += _button(
+            "reject", idea.rejectable, f"Reject this idea ({len(idea.rejectable)})", "no"
         )
-    variants = "".join(_variant(v, csrf, day) for v in idea.variants)
+    variants = "".join(_variant(v) for v in idea.variants)
     return (
         f'<section class="idea" id="i-{_h(idea.post_key)}"><header><h2>{_h(idea.post_key)}</h2>'
         f'<span class="meta">by agent · key {_h(idea.created_by or "unknown")}</span></header>'
@@ -301,23 +332,33 @@ def review_page(
     summary = (
         f"{len(view.ideas)} idea{'s' if len(view.ideas) != 1 else ''}, {waiting} waiting for you"
     )
-    everything = _form(
-        "approve",
-        approvable,
-        f"Approve all {len(approvable)} for this day",
-        "yes",
-        csrf,
-        day,
-        big=True,
+    everything = _button(
+        "approve", approvable, f"Approve all {len(approvable)} for this day", "yes", big=True
+    )
+    to_group = tuple(
+        v.variant_id for i in view.ideas for v in i.variants if v.can_approve and GROUP in v.routes
+    )
+    if to_group:
+        everything += _button(
+            "approve-group",
+            approvable,
+            f"📨 Approve all {len(approvable)}, every one to the Telegram group",
+            "tg",
+            big=True,
+        )
+        everything = f'<div style="display:grid;gap:.5rem">{everything}</div>'
+    ideas = "".join(_idea(i) for i in view.ideas)
+    decide = (
+        '<form method="post" action="/review/decide">'
+        f'<input type="hidden" name="csrf" value="{_h(csrf)}">'
+        f'<input type="hidden" name="day" value="{_h(day)}">'
+        f"{everything}{ideas}</form>"
+        if ideas
+        else '<p class="empty">No posts from agents on this day.</p>'
     )
     body = (
         f"<main><h1>{view.day:%A %d %B %Y}</h1>"
         f'<div class="meta">Times are Berlin time. {_h(summary)}.</div>{nav}{signed_in}'
-        f"{_banner(done) if done else ''}{everything}"
-        + (
-            "".join(_idea(i, csrf, day) for i in view.ideas)
-            or '<p class="empty">No posts from agents on this day.</p>'
-        )
-        + "</main>"
+        f"{_banner(done) if done else ''}{decide}</main>"
     )
     return shell(f"Review {day}", body)

@@ -17,7 +17,7 @@ test:  ## pytest with coverage gate
 	uv run pytest --cov --cov-report=term-missing
 check: lint typecheck arch test  ## everything CI runs
 
-.PHONY: guides db-up db-down migrate dagster-dev seed-rehearsal check-google sheet-init sheet-init-dry meta-init meta-check meta-page-token meta-refresh connect-youtube check-youtube connect-tiktok-again connect-tiktok check-tiktok telegram-init telegram-chat telegram-check telegram-test alerts-digest init check-setup deploy deploy-secrets
+.PHONY: guides db-up db-down migrate dagster-dev seed-rehearsal check-google sheet-init sheet-init-dry meta-init meta-check meta-page-token meta-refresh connect-youtube check-youtube connect-tiktok-again connect-tiktok check-tiktok telegram-init telegram-chat telegram-check telegram-test telegram-group telegram-group-test alerts-digest init check-setup deploy deploy-secrets
 guides:  ## rebuild the PDF guides from docs/guides/*.md (needs Chrome); run after editing a guide
 	uv run python scripts/build_guides.py
 db-up:  ## start the local dev Postgres (Docker) on :5433
@@ -57,6 +57,10 @@ telegram-check:  ## test the bot token
 	uv run --env-file .env dk telegram check
 telegram-test:  ## send yourself a test message
 	uv run --env-file .env dk telegram test
+telegram-group:  ## connect the hand-over group: topics per platform, pinned how-to (ADR 0027)
+	uv run --env-file .env dk telegram group
+telegram-group-test:  ## send a sample hand-over card to each platform's topic
+	uv run --env-file .env dk telegram group-test
 alerts-digest:  ## send today's digest now
 	uv run --env-file .env dk alerts digest
 init:  ## create dk.json, the one file for every id, key and token

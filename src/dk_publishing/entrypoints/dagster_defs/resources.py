@@ -9,6 +9,7 @@ from dagster import ConfigurableResource
 from dk_publishing import composition
 from dk_publishing.application.ports import Notifier
 from dk_publishing.application.services import Services, SyncServices
+from dk_publishing.application.use_cases.group_buttons import ButtonsReport
 from dk_publishing.application.use_cases.media_retention import PurgeResult
 from dk_publishing.application.use_cases.webhooks import DeliveryReport
 
@@ -92,6 +93,10 @@ class NotifyResource(ConfigurableResource):  # type: ignore[type-arg]
 
     def heartbeat(self) -> bool | None:
         return composition.ping_alive(composition.environment())
+
+    def group_buttons(self) -> ButtonsReport | None:
+        """Handle taps in the Telegram hand-over group; None when there is no group."""
+        return composition.handle_group_buttons(self.database_url, composition.environment())
 
 
 class WebhookResource(ConfigurableResource):  # type: ignore[type-arg]

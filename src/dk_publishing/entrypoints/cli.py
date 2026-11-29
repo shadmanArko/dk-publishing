@@ -65,8 +65,9 @@ def _run(argv: Sequence[str] | None = None) -> int:
     telegram = commands.add_parser("telegram", help="Telegram alerts: setup and tests")
     telegram.add_argument(
         "telegram_command",
-        choices=["init", "chat", "check", "test"],
-        help="init: create file; chat: find chat id; check: test bot; test: message you",
+        choices=["init", "chat", "check", "test", "group", "group-test"],
+        help="init: create file; chat: find chat id; check: test bot; test: message you; "
+        "group: connect the hand-over group; group-test: a sample card in each topic",
     )
     live = commands.add_parser(
         "live-test", help="really publish one small test post and read it back"
@@ -459,7 +460,12 @@ def _connect(platform: str, *, check_only: bool, again: bool = False) -> int:
 
 def _telegram(command: str) -> int:
     try:
-        result = composition.telegram_setup(command, _env())
+        if command == "group":
+            result = composition.telegram_group_setup(_env())
+        elif command == "group-test":
+            result = composition.telegram_group_test(_env())
+        else:
+            result = composition.telegram_setup(command, _env())
     except ConfigError as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)
         return 1

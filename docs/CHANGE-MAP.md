@@ -109,6 +109,20 @@ Everything in the row above, plus:
 - Tests: `tests/unit/test_review_links.py`, `tests/unit/test_review_preview.py`, `tests/unit/test_admin_login.py`, `tests/integration/test_review_page.py`, `tests/integration/test_review_login.py`
 - After merging: `dk review init` and `make deploy-secrets` (the page stays off until then), then `make sheet-init` for the new column
 
+### The Telegram hand-over group, the route switch or the group's cards (ADR 0027)
+- The card, the routing and the buttons: `src/dk_publishing/adapters/platforms/handover.py` (styles per platform, `card_for`,
+  `GroupHandover`, `RoutedPublisher`, `GroupDesk`); the Telegram calls and the setup: `src/dk_publishing/adapters/notify/telegram.py`
+  (`TelegramGroup`, `setup_group`, `check_group`)
+- Who may route and where it is applied: `delivery_problems(owner=True)` in `src/dk_publishing/application/use_cases/_common.py`,
+  `with_route` in `src/dk_publishing/application/use_cases/review_drafts.py`, `routes_for`/`decide` in `src/dk_publishing/application/use_cases/daily_review.py`;
+  the guard in `src/dk_publishing/application/use_cases/prepare.py`
+- The switch on the page: `src/dk_publishing/entrypoints/publish_api/review_pages.py` (`_route`), `_decision` in `src/dk_publishing/entrypoints/publish_api/review.py`
+- Taps: `src/dk_publishing/application/use_cases/group_buttons.py`, the `group_buttons` sensor, `src/dk_publishing/adapters/persistence/handover_cards.py`
+- Wiring: `build_services`, `build_group`, `telegram_group_setup|test` in `src/dk_publishing/composition.py`; `dk telegram group|group-test`
+- A new platform: add its `Style` in `handover.py` (emoji, app link, topic colour), then `make telegram-group` makes its topic
+- Docs: `docs/setup/telegram-group.md`, guide 02 section 5g, `docs/runbooks/review-page.md`, ADR 0027
+- Tests: `tests/unit/test_handover.py`, `tests/unit/test_telegram.py`, `tests/integration/test_handover_group.py`, `tests/integration/test_live_wiring.py`
+
 ### Webhook events, payload or retries
 - `src/dk_publishing/domain/webhooks.py` (event types, signature), `src/dk_publishing/application/use_cases/webhooks.py` (payload, retry gaps)
 - `src/dk_publishing/adapters/notify/webhooks.py` (sending, address checks), `src/dk_publishing/adapters/persistence/webhooks.py`

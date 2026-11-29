@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from dk_publishing.application.ports import HandOver
 from dk_publishing.application.services import Services
 from dk_publishing.application.use_cases._common import (
+    HANDOVER,
     S,
+    delivery_of,
     expire,
     move,
     own,
@@ -11,7 +14,7 @@ from dk_publishing.application.use_cases._common import (
 )
 from dk_publishing.application.use_cases.results import RunResult
 from dk_publishing.domain.attempt import Outcome, Phase
-from dk_publishing.domain.errors import IntegrityError
+from dk_publishing.domain.errors import IntegrityError, Rejected
 from dk_publishing.domain.planning import deadline, plan_next
 from dk_publishing.domain.publishing import snapshot_for
 
@@ -50,6 +53,10 @@ def prepare_variant(services: Services, variant_id: str, expected_version: int) 
         uow.commit()  # ownership and intent are durable before the slow call; no lock is held
 
     try:
+        if delivery_of(content) == HANDOVER and not isinstance(publisher, HandOver):
+            # The owner chose the Telegram group, which is no longer set up. Never post it
+            # directly instead: fail it, so a person decides again (ADR 0027).
+            raise Rejected("it was approved for the Telegram group, which is not set up any more")
         files = (
             services.media_store.ensure_local(content.get("media") or [])
             if services.media_store is not None
