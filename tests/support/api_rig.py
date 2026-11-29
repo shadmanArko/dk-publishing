@@ -15,6 +15,7 @@ from dk_publishing.adapters.platforms.meta import GraphClient
 from dk_publishing.adapters.platforms.registry import StaticPublisherRegistry
 from dk_publishing.adapters.platforms.threads import HOST, ThreadsPublisher
 from dk_publishing.adapters.platforms.tiktok import build_tiktok
+from dk_publishing.adapters.platforms.x import build_x
 from dk_publishing.adapters.platforms.youtube import YouTubePublisher
 from dk_publishing.application.ports import Publisher
 from dk_publishing.application.services import ApiServices, Services
@@ -71,6 +72,7 @@ def publishers(tmp_path: Path, notifier: FakeNotifier | None = None) -> dict[str
         ),
         "tiktok": build_tiktok(CAPS, notifier or FakeNotifier(), MemoryLog()),
         "linkedin": build_linkedin(CAPS, notifier or FakeNotifier(), MemoryLog()),
+        "x": build_x(CAPS, notifier or FakeNotifier(), MemoryLog()),
     }
 
 

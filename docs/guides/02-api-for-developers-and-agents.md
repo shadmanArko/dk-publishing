@@ -66,8 +66,8 @@ You get every connected platform with its **formats, caption limits, file types,
 accounts**. This is the source of truth and is always current. Do this first, and again whenever a post is refused.
 One platform: `GET /v1/platforms/instagram`.
 
-Current platforms: `facebook`, `instagram`, `threads`, `youtube`, `tiktok`, `linkedin`.
-`mode` says what happens: `live` = published for real, `assisted` = handed to the owner on Telegram to post by hand (TikTok, LinkedIn).
+Current platforms: `facebook`, `instagram`, `threads`, `youtube`, `tiktok`, `linkedin`, `x`.
+`mode` says what happens: `live` = published for real, `assisted` = handed to the owner on Telegram to post by hand (TikTok, LinkedIn, X).
 
 ### Step 2: Upload each file once
 
@@ -232,6 +232,12 @@ Each is one variant. Put it inside `"variants": [ ... ]`. Replace `MEDIA_ID` wit
  "options":{"post_as":"page"}}
 ```
 
+**X** (handed to the owner on Telegram at the slot; text, up to four images or one video; caption up to 280 characters; no links)
+
+```json
+{"platform":"x","format":"image","caption":"A day in the kitchen.","media":["MEDIA_ID","MEDIA_ID"],"slot":"2026-12-20T12:00:00+01:00"}
+```
+
 **One idea, three platforms, one request**
 
 ```json
@@ -263,6 +269,9 @@ Each is one variant. Put it inside `"variants": [ ... ]`. Replace `MEDIA_ID` wit
 | linkedin `text` | none | **required**, 3,000 | `post_as` (`page`/`profile`) |
 | linkedin `image` | 1 to 9 `.jpg/.png/.gif` | optional, 3,000 | `post_as` |
 | linkedin `video` | 1 `.mp4/.mov` | optional, 3,000 | `post_as` |
+| x `text` | none | **required**, 280 | none |
+| x `image` | 1 to 4 `.jpg/.png/.gif` | optional, 280 | none |
+| x `video` | 1 `.mp4/.mov` | optional, 280 | none |
 
 `delivery: "native"` makes Facebook or YouTube hold the post and publish it themselves (the slot must be at least 10
 minutes ahead). Default `direct` = this server publishes at the slot.
@@ -469,7 +478,7 @@ video or photos once per idea, and under it each platform with its caption, form
 **Where each post goes (when the Telegram hand-over group is set up).** Under every waiting post there is a switch:
 **🚀 Publish directly** (the system posts it at its time, as before) or **📨 Telegram group** (at its time, the video and
 a ready-to-copy card arrive in the platform's topic of your Telegram group, and someone there posts it by hand and taps
-**✅ I posted it**). The top has a second button, **Approve all, every one to the Telegram group**. TikTok and LinkedIn
+**✅ I posted it**). The top has a second button, **Approve all, every one to the Telegram group**. TikTok, LinkedIn and X
 always go to the group, so they show *📨 Telegram group* without a switch. Once someone taps ✅ in the group, the page
 shows *✅ Posted by <name>*. Setting up the group: `docs/setup/telegram-group.md`. Without a group there is no switch.
 

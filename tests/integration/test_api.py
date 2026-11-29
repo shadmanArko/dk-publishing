@@ -35,7 +35,15 @@ class Rig:
         )
         self.client = TestClient(create_app(self.api))
         with self.api.core.uow() as uow:
-            for platform in ("instagram", "facebook", "threads", "youtube", "tiktok", "linkedin"):
+            for platform in (
+                "instagram",
+                "facebook",
+                "threads",
+                "youtube",
+                "tiktok",
+                "linkedin",
+                "x",
+            ):
                 uow.sync.add_account(TENANT, platform, "Dhaka Kacchi", uuid.uuid4().hex)
             uow.commit()
         self.keys = {
@@ -133,6 +141,7 @@ def test_platforms_tell_a_client_what_each_accepts(rig: Rig) -> None:
         "linkedin",
         "threads",
         "tiktok",
+        "x",
         "youtube",
     ]
     instagram = next(p for p in data if p["platform"] == "instagram")

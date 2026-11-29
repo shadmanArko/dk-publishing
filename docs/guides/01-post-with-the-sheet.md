@@ -55,6 +55,7 @@ It never posts the same thing twice.
 | YouTube | `video` | 1 video |
 | TikTok | (video) | 1 video |
 | LinkedIn | `text` / `image` / `video` | none / 1 to 9 images / 1 video; handed to you on Telegram |
+| X | `text` / `image` / `video` | none / 1 to 4 images / 1 video; caption up to 280 characters; handed to you on Telegram |
 
 The dropdowns also list Facebook `reel` and Threads `carousel`. They are **not supported yet**: pick Facebook `video` or Threads `image`.
 
@@ -75,7 +76,7 @@ Carousel example for `media`: `04_01.jpg, 04_02.jpg, 04_03.jpg`.
 
 ## Step 3: Say where it goes: one row per platform
 
-Open the tab of each platform you want (**Facebook**, **Instagram**, **Threads**, **YouTube**, **TikTok**, **LinkedIn**). Add one row per post. The columns on every platform tab:
+Open the tab of each platform you want (**Facebook**, **Instagram**, **Threads**, **YouTube**, **TikTok**, **LinkedIn**, **X**). Add one row per post. The columns on every platform tab:
 
 | Column | What to do |
 | --- | --- |
