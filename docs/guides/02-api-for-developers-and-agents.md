@@ -66,8 +66,8 @@ You get every connected platform with its **formats, caption limits, file types,
 accounts**. This is the source of truth and is always current. Do this first, and again whenever a post is refused.
 One platform: `GET /v1/platforms/instagram`.
 
-Current platforms: `facebook`, `instagram`, `threads`, `youtube`, `tiktok`, `linkedin`, `x`.
-`mode` says what happens: `live` = published for real, `assisted` = handed to the owner on Telegram to post by hand (TikTok, LinkedIn, X).
+Current platforms: `facebook`, `instagram`, `threads`, `youtube`, `tiktok`, `linkedin`, `x`, `pinterest`, `reddit`.
+`mode` says what happens: `live` = published for real, `assisted` = handed to the owner on Telegram to post by hand (TikTok, LinkedIn, X, Pinterest, Reddit).
 
 ### Step 2: Upload each file once
 
@@ -238,6 +238,20 @@ Each is one variant. Put it inside `"variants": [ ... ]`. Replace `MEDIA_ID` wit
 {"platform":"x","format":"image","caption":"A day in the kitchen.","media":["MEDIA_ID","MEDIA_ID"],"slot":"2026-12-20T12:00:00+01:00"}
 ```
 
+**Pinterest** (handed to the owner on Telegram; one picture or one video; `title` and `board` required; description is the caption, up to 500)
+
+```json
+{"platform":"pinterest","format":"image","caption":"Slow-cooked kacchi biryani, delivered in Berlin.","media":["MEDIA_ID"],"slot":"2026-12-20T12:00:00+01:00",
+ "options":{"title":"Kacchi biryani in Berlin","board":"Kacchi Biryani Berlin","link":"https://example.com/order","tags":"kacchi, biryani, berlin"}}
+```
+
+**Reddit** (handed to the owner on Telegram, who posts it as themself; `title` and `subreddit` required; no link in a first post)
+
+```json
+{"platform":"reddit","format":"text","slot":"2026-12-20T12:00:00+01:00",
+ "options":{"title":"I run a small kacchi kitchen in Berlin: ask me about dum cooking","subreddit":"r/berlin","body":"Hi, I cook kacchi biryani in Berlin and sell it online."}}
+```
+
 **One idea, three platforms, one request**
 
 ```json
@@ -272,6 +286,11 @@ Each is one variant. Put it inside `"variants": [ ... ]`. Replace `MEDIA_ID` wit
 | x `text` | none | **required**, 280 | none |
 | x `image` | 1 to 4 `.jpg/.png/.gif` | optional, 280 | none |
 | x `video` | 1 `.mp4/.mov` | optional, 280 | none |
+| pinterest `image` | 1 `.jpg/.png` | optional, 500 | `title` (100, **required**), `board` (**required**), `link`, `tags` (up to 10) |
+| pinterest `video` | 1 `.mp4/.m4v/.mov` | optional, 500 | same |
+| reddit `text` | none | none | `title` (300, **required**), `subreddit` (**required**), `body` (10,000), `flair` |
+| reddit `image` | 1 `.jpg/.png/.gif` | none | `title`, `subreddit`, `flair` |
+| reddit `video` | 1 `.mp4` | none | `title`, `subreddit`, `flair` |
 
 `delivery: "native"` makes Facebook or YouTube hold the post and publish it themselves (the slot must be at least 10
 minutes ahead). Default `direct` = this server publishes at the slot.
@@ -478,7 +497,7 @@ video or photos once per idea, and under it each platform with its caption, form
 **Where each post goes (when the Telegram hand-over group is set up).** Under every waiting post there is a switch:
 **🚀 Publish directly** (the system posts it at its time, as before) or **📨 Telegram group** (at its time, the video and
 a ready-to-copy card arrive in the platform's topic of your Telegram group, and someone there posts it by hand and taps
-**✅ I posted it**). The top has a second button, **Approve all, every one to the Telegram group**. TikTok, LinkedIn and X
+**✅ I posted it**). The top has a second button, **Approve all, every one to the Telegram group**. TikTok, LinkedIn, X, Pinterest and Reddit
 always go to the group, so they show *📨 Telegram group* without a switch. Once someone taps ✅ in the group, the page
 shows *✅ Posted by <name>*. Setting up the group: `docs/setup/telegram-group.md`. Without a group there is no switch.
 

@@ -12,7 +12,8 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "dk_publishing"
 PACKAGE = "dk_publishing"
 
 PLATFORM_NAMES = re.compile(
-    r"\b(instagram|facebook|threads|linkedin|tiktok|youtube|reddit|twitter)\b", re.IGNORECASE
+    r"\b(instagram|facebook|threads|linkedin|tiktok|youtube|reddit|pinterest|twitter)\b",
+    re.IGNORECASE,
 )
 LLM_SDKS = {"anthropic", "openai", "google.generativeai", "litellm"}
 

@@ -41,7 +41,16 @@ def test_the_shipped_config_has_exactly_one_live_platform_and_the_rest_cannot_po
     env = {**LIVE_ENV, "META_CREDENTIALS_FILE": str(make_credentials(tmp_path))}
     services = composition.build_services(conninfo, env=env)
     assert isinstance(services.publishers.for_platform("facebook"), FacebookPublisher)
-    for name in ("instagram", "threads", "youtube", "tiktok", "linkedin", "x"):
+    for name in (
+        "instagram",
+        "threads",
+        "youtube",
+        "tiktok",
+        "linkedin",
+        "x",
+        "pinterest",
+        "reddit",
+    ):
         assert isinstance(services.publishers.for_platform(name), DryRunPublisher), name
 
 

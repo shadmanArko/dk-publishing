@@ -29,7 +29,17 @@ def problems(tmp_path: Path, platform: str, data: dict[str, Any]) -> list[Any]:
 
 
 def test_every_platform_has_a_guide() -> None:
-    assert set(GUIDES) == {"instagram", "facebook", "threads", "youtube", "tiktok", "linkedin", "x"}
+    assert set(GUIDES) == {
+        "instagram",
+        "facebook",
+        "threads",
+        "youtube",
+        "tiktok",
+        "linkedin",
+        "x",
+        "pinterest",
+        "reddit",
+    }
     assert MEDIA_PLACEHOLDER == "MEDIA_ID"
 
 

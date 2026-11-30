@@ -56,7 +56,7 @@ post waiting for you, and a second big button, *Approve all, every one to the Te
 
 - **Alerts stay private.** Failure alerts and the morning digest still go to your own chat
   (`telegram.chat_id`); only hand-overs go to the group.
-- **TikTok, LinkedIn and X** (handed over anyway, `mode: assisted`) go to the group too once it is set
+- **TikTok, LinkedIn, X, Pinterest and Reddit** (handed over anyway, `mode: assisted`) go to the group too once it is set
   up, instead of your private chat. They show *📨 Telegram group* without a switch.
 - **"Published" means "handed over"** for these posts: the system cannot see whether a person posted
   it. The Sheet says *sent to you*; the ✅ tap is the human's record.

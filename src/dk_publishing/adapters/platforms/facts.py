@@ -31,4 +31,14 @@ FACTS: dict[str, PlatformFacts] = {
         "Handed to you on Telegram: text ready to copy plus the images or video, and you post "
         "it on X. (The paid X API is not used.)"
     ),
+    "pinterest": PlatformFacts(
+        "Handed to you on Telegram: title, description, board, tags and link ready to copy "
+        "plus the "
+        "picture or video, and you create the pin on Pinterest. (The Pinterest API is not used.)"
+    ),
+    "reddit": PlatformFacts(
+        "Handed to you on Telegram: title and text ready to copy, the subreddit and flair "
+        "named, plus "
+        "any picture or video, and you post it from your own account. (The Reddit API is not used.)"
+    ),
 }

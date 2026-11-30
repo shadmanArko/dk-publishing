@@ -56,6 +56,8 @@ It never posts the same thing twice.
 | TikTok | (video) | 1 video |
 | LinkedIn | `text` / `image` / `video` | none / 1 to 9 images / 1 video; handed to you on Telegram |
 | X | `text` / `image` / `video` | none / 1 to 4 images / 1 video; caption up to 280 characters; handed to you on Telegram |
+| Pinterest | `image` / `video` | 1 picture / 1 video; title, board and link; description (caption) up to 500; handed to you on Telegram |
+| Reddit | `text` / `image` / `video` | none / 1 picture / 1 video; title up to 300, text up to 10,000 (text posts only); handed to you on Telegram |
 
 The dropdowns also list Facebook `reel` and Threads `carousel`. They are **not supported yet**: pick Facebook `video` or Threads `image`.
 
@@ -76,7 +78,7 @@ Carousel example for `media`: `04_01.jpg, 04_02.jpg, 04_03.jpg`.
 
 ## Step 3: Say where it goes: one row per platform
 
-Open the tab of each platform you want (**Facebook**, **Instagram**, **Threads**, **YouTube**, **TikTok**, **LinkedIn**, **X**). Add one row per post. The columns on every platform tab:
+Open the tab of each platform you want (**Facebook**, **Instagram**, **Threads**, **YouTube**, **TikTok**, **LinkedIn**, **X**, **Pinterest**, **Reddit**). Add one row per post. The columns on every platform tab:
 
 | Column | What to do |
 | --- | --- |
@@ -109,8 +111,11 @@ Then fill the platform's own columns:
 **Threads**
 `format` = `image` (or `text` / `video`)
 
-**Reddit** (not connected yet; the tab exists for later)
-`subreddit`, `title`, `post_type` are required
+**Pinterest** (handed to you on Telegram)
+`format` = `image` or `video`, `title` (up to 100), `board` are required; `link` (https) and `tags` (comma-separated, up to 10) are optional; the `caption` column is the pin description
+
+**Reddit** (handed to you on Telegram, you post it as yourself)
+`format` = `text`, `image` or `video`, `subreddit` (for example `r/berlin`) and `title` are required; `body` is for text posts; `flair` is optional
 
 > **Extra: `delivery`** (Facebook video, YouTube). Empty means `direct`: the server publishes at the minute you chose.
 > `native` means Facebook/YouTube hold the post and publish it themselves (works even if our server is off). `native`

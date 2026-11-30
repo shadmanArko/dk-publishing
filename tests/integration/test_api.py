@@ -43,6 +43,8 @@ class Rig:
                 "tiktok",
                 "linkedin",
                 "x",
+                "pinterest",
+                "reddit",
             ):
                 uow.sync.add_account(TENANT, platform, "Dhaka Kacchi", uuid.uuid4().hex)
             uow.commit()
@@ -139,6 +141,8 @@ def test_platforms_tell_a_client_what_each_accepts(rig: Rig) -> None:
         "facebook",
         "instagram",
         "linkedin",
+        "pinterest",
+        "reddit",
         "threads",
         "tiktok",
         "x",

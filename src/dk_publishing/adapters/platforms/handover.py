@@ -59,7 +59,7 @@ MAX_MESSAGE = 3900  # Telegram allows 4096; room for the "posted by" line added 
 MAX_BLOCK = 3500  # one copy box at most this many characters (the rest is cut, and said so)
 COPY_BUTTON = 256  # Telegram's limit for a one-tap copy button
 SKIP = frozenset({"format", "caption", "media", "delivery"})
-COPY_FIELDS = ("title", "description", "tags", "first_comment")  # also shown in copy boxes
+COPY_FIELDS = ("title", "body", "description", "tags", "first_comment")  # also shown in copy boxes
 LINE = "┄" * 14
 NUMBERS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣")
 
@@ -88,6 +88,7 @@ STYLES: dict[str, Style] = {
     "linkedin": Style("💼", "LinkedIn", "https://www.linkedin.com/feed/?shareActive=true", BLUE),
     "x": Style("✖️", "X", "https://x.com/compose/post", YELLOW,
                intent="https://x.com/intent/post?text="),
+    "pinterest": Style("📌", "Pinterest", "https://www.pinterest.com/pin-creation-tool/", RED),
     "reddit": Style("👽", "Reddit", "https://www.reddit.com/submit", RED),
 }  # fmt: skip
 
