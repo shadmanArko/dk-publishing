@@ -67,7 +67,7 @@ from the code. When you add a new kind of change, add a row to the map.
   config is dry_run everywhere, and a test asserts it, so nothing posts by accident.
 - Media for live platforms is downloaded from Drive during `prepare` (`DriveMediaStore`, named by checksum, verified
   against the approved md5). No transcoding yet. A checksum mismatch is `Retryable`: the next sync will notice the edit.
-- Not built: the token vault, TikTok/LinkedIn/X/Reddit adapters.
+- Not built: the token vault, direct-API adapters for TikTok/LinkedIn/X/Pinterest/Reddit (all five are assisted).
 - **Delivery** (ADR 0017): a row's `delivery` is `direct` (we publish at the slot) or `native` (the platform holds the
   post). `planning_caps()` hides a platform's native window unless the row says `native`; every `plan_next(APPROVED)` must
   use it. Rules that must not regress: withdraw at the platform BEFORE changing a natively scheduled variant, never cancel

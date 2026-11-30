@@ -33,3 +33,4 @@ Each file records one decision so a later change argues against the original rea
 | 26 | [Sign in to the review page with the admin panel's email and password](0026-review-page-sign-in-with-the-admin-login.md) |
 | 27 | [The owner routes each post on the review page: direct, or the Telegram hand-over group](0027-telegram-hand-over-group.md) |
 | 28 | [X is published in assisted mode, through the Telegram hand-over group](0028-x-assisted-publishing.md) |
+| 29 | [Pinterest and Reddit are published in assisted mode](0029-pinterest-and-reddit-assisted-publishing.md) |

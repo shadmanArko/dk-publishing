@@ -63,11 +63,18 @@ platform_extras:
     - {name: visibility_after_publish, kind: dropdown, options: [public, unlisted, private]}
     - {name: made_for_kids, kind: dropdown, options: ["yes", "no"], required: true, note: "YouTube requires an explicit answer for every video."}
     - {name: delivery, kind: dropdown, options: [direct, native], note: "Blank = direct. direct: this system publishes at the slot. native: the platform holds the post and publishes it itself at the slot, even if this system is off (the slot must be at least 10 minutes away). Withdrawing or editing the row removes it from the platform first."}
+  pinterest:
+    - {name: format, kind: dropdown, options: [image, video], required: true, note: "One picture or one video."}
+    - {name: title, kind: text, required: true, note: "Up to 100 characters. The caption column is the pin description (up to 500)."}
+    - {name: board, kind: text, required: true, note: "The name of the board the pin goes to."}
+    - {name: link, kind: text, note: "A full https:// address, for example the ordering page."}
+    - {name: tags, kind: text, note: "Comma-separated topic tags, at most 10."}
   reddit:
-    - {name: subreddit, kind: list, list: subreddits, required: true, note: "Without the r/ prefix."}
-    - {name: title, kind: text, required: true}
+    - {name: format, kind: dropdown, options: [text, image, video], required: true, note: "text needs the body; image and video carry a title only."}
+    - {name: subreddit, kind: list, list: subreddits, required: true, note: "With or without the r/ prefix."}
+    - {name: title, kind: text, required: true, note: "Up to 300 characters."}
+    - {name: body, kind: long_text, note: "Text posts only. No link in a first post."}
     - {name: flair, kind: text}
-    - {name: post_type, kind: dropdown, options: [text, link, image, video], required: true}
   linkedin:
     - {name: post_as, kind: dropdown, options: [page, profile], note: "Blank = the company Page. profile = you post it from your own profile (it usually reaches more people)."}
   tiktok:

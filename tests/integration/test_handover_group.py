@@ -36,7 +36,7 @@ from tests.support.fake_telegram import FakeGroup
 from tests.support.fake_tiktok import MemoryLog
 
 ROUTABLE = ("instagram", "facebook", "threads", "youtube")
-ASSISTED = ("tiktok", "linkedin", "x")
+ASSISTED = ("tiktok", "linkedin", "x", "pinterest", "reddit")
 
 
 class FilesOnDisk:

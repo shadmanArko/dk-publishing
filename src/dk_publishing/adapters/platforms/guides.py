@@ -11,6 +11,8 @@ from dk_publishing.adapters.platforms import (
     facebook,
     instagram,
     linkedin,
+    pinterest,
+    reddit,
     threads,
     tiktok,
     x,
@@ -312,6 +314,131 @@ X = PlatformGuide(
     ),
 )
 
+_PIN_FIELDS = (
+    _text(
+        "title",
+        pinterest.MAX_TITLE,
+        required=True,
+        note="The pin title; put the dish and Berlin in it.",
+    ),
+    _text(
+        "board", pinterest.MAX_BOARD, required=True, note="The name of the board the pin goes to."
+    ),
+    FieldGuide(
+        "link", "text", note="A full https:// address the pin leads to (the ordering page)."
+    ),
+    FieldGuide("tags", "text", note=f"Comma-separated topic tags, at most {pinterest.MAX_TAGS}."),
+)
+
+PINTEREST = PlatformGuide(
+    "pinterest",
+    "Pinterest pins: one picture or one video, with a title, a board and a link.",
+    (
+        FormatGuide(
+            "image",
+            "One picture.",
+            MediaGuide(1, 1, pinterest.IMAGE_TYPES, "2:3 vertical (1000 x 1500) works best."),
+            _text("caption", pinterest.MAX_CAPTION, note="The pin description."),
+            _PIN_FIELDS,
+            {
+                "format": "image",
+                "caption": "Slow-cooked kacchi biryani, delivered in Berlin. Order for Saturday.",
+                "media": [MEDIA],
+                "title": "Kacchi biryani in Berlin",
+                "board": "Kacchi Biryani Berlin",
+                "link": "https://example.com/order",
+                "tags": "kacchi, biryani, berlin",
+            },
+        ),
+        FormatGuide(
+            "video",
+            "One video.",
+            MediaGuide(
+                1, 1, pinterest.VIDEO_TYPES, "9:16 vertical; short videos get the most clicks."
+            ),
+            _text("caption", pinterest.MAX_CAPTION, note="The pin description."),
+            _PIN_FIELDS,
+            {
+                "format": "video",
+                "caption": "The lid lifts on our dum pot.",
+                "media": [MEDIA],
+                "title": "The lid moment",
+                "board": "Dum and slow cooking",
+            },
+        ),
+    ),
+    (
+        "The pin is handed to a person to create (a Telegram card).",
+        "Keep the recipe out of the picture; a short readable title on it works.",
+    ),
+)
+
+_REDDIT_FIELDS = (
+    _text("title", reddit.MAX_TITLE, required=True),
+    FieldGuide(
+        "subreddit",
+        "text",
+        required=True,
+        note="For example r/berlin (the r/ is optional; 2 to 21 letters, digits or _).",
+    ),
+    _text("flair", reddit.MAX_FLAIR, note="The subreddit's flair, if it asks for one."),
+)
+
+REDDIT = PlatformGuide(
+    "reddit",
+    "Reddit posts: text, one picture or one video, for a person to post as themself.",
+    (
+        FormatGuide(
+            "text",
+            "A text post.",
+            MediaGuide(0, 0),
+            None,
+            (
+                *_REDDIT_FIELDS,
+                _text("body", reddit.MAX_BODY, note="The post text; no link in a first post."),
+            ),
+            {
+                "format": "text",
+                "title": "I run a small kacchi kitchen in Berlin: ask me about dum cooking",
+                "subreddit": "r/berlin",
+                "body": "Hi, I cook kacchi biryani in Berlin. Ask me anything.",
+            },
+        ),
+        FormatGuide(
+            "image",
+            "One picture (title only).",
+            MediaGuide(1, 1, reddit.IMAGE_TYPES),
+            None,
+            _REDDIT_FIELDS,
+            {
+                "format": "image",
+                "media": [MEDIA],
+                "title": "The dum pot, opened",
+                "subreddit": "r/berlin",
+            },
+        ),
+        FormatGuide(
+            "video",
+            "One video (title only).",
+            MediaGuide(1, 1, reddit.VIDEO_TYPES),
+            None,
+            _REDDIT_FIELDS,
+            {
+                "format": "video",
+                "media": [MEDIA],
+                "title": "The sound of a dum pot",
+                "subreddit": "r/berlin",
+            },
+        ),
+    ),
+    (
+        "The post is handed to a person to publish from their own account (a Telegram card).",
+        "Post as yourself and say you run the kitchen; no link in the first post; "
+        "never the same text in several subreddits.",
+    ),
+)
+
 GUIDES: dict[str, PlatformGuide] = {
-    g.platform: g for g in (INSTAGRAM, FACEBOOK, THREADS, YOUTUBE, TIKTOK, LINKEDIN, X)
+    g.platform: g
+    for g in (INSTAGRAM, FACEBOOK, THREADS, YOUTUBE, TIKTOK, LINKEDIN, X, PINTEREST, REDDIT)
 }

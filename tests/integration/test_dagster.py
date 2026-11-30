@@ -228,8 +228,14 @@ def test_build_services_wires_only_platforms_that_are_on(conninfo: str, dry_conf
     )
     from dk_publishing.adapters.platforms.registry import UnknownPlatform
 
+    off = dry_config.parent / "platforms-off.yaml"
+    off.write_text(
+        dry_config.read_text().replace(
+            "reddit:    {tab: Reddit, mode: dry_run}", "reddit:    {tab: Reddit, mode: off}"
+        )
+    )
     with pytest.raises(UnknownPlatform):
-        services.publishers.for_platform("reddit")  # mode: off
+        composition.build_services(conninfo, off).publishers.for_platform("reddit")  # mode: off
 
 
 def test_a_platform_without_an_adapter_stops_start_up(tmp_path: Path, conninfo: str) -> None:
@@ -264,12 +270,12 @@ def test_rehearsal_seeding_uses_dry_run_platforms_only_never_the_live_one(connin
     results = composition.seed_rehearsal(
         conninfo, count=2, spacing=timedelta(minutes=5), platforms=None
     )
-    assert results == [R.APPROVED] * 12  # 2 posts x the 6 dry-run platforms
+    assert results == [R.APPROVED] * 16  # 2 posts x the 8 dry-run platforms
     with psycopg.connect(conninfo) as conn:
         platforms = {
             r[0] for r in conn.execute("SELECT DISTINCT platform FROM publishing.variants")
         }
-    assert len(platforms) == 6 and not platforms & {"reddit", "facebook"}
+    assert len(platforms) == 8 and "facebook" not in platforms
 
 
 def test_a_rehearsal_cannot_be_pointed_at_a_live_platform(conninfo: str) -> None:

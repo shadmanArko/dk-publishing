@@ -22,7 +22,7 @@ PLATFORMS = load_platforms(DEFAULT_PLATFORMS_CONFIG)
 LAYOUT = load_sheet_layout(DEFAULT_SHEET_CONFIG, set(PLATFORMS))
 TABS = build_tabs(LAYOUT, PLATFORMS)
 TITLES = [t.title for t in TABS]
-STATUS_COLUMNS = 10  # Posts, eight platform tabs, Calendar
+STATUS_COLUMNS = 11  # Posts, nine platform tabs, Calendar
 
 
 def run(fake: FakeSheets, *, dry_run: bool = False) -> InitReport:
@@ -55,7 +55,7 @@ def test_merge_header_keeps_positions_and_appends_what_is_missing() -> None:
 def test_the_tabs_are_the_plans_thirteen_in_order() -> None:
     assert TITLES == [
         "README", "Posts", "Facebook", "Instagram", "Threads", "YouTube",
-        "TikTok", "LinkedIn", "X", "Reddit", "Calendar", "_lists",
+        "TikTok", "LinkedIn", "X", "Pinterest", "Reddit", "Calendar", "_lists",
     ]  # fmt: skip
 
 

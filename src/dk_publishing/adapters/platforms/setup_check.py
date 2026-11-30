@@ -65,6 +65,8 @@ def check_setup(env: Mapping[str, str], platforms: Mapping[str, PlatformSettings
     _tiktok(report, env, data, platforms)
     _linkedin(report, data)
     _x(report, data)
+    _pinterest(report, data)
+    _reddit(report, data)
     _media(report, data)
     _review(report, env, data)
     return report
@@ -179,6 +181,22 @@ def _x(report: SetupReport, data: dict[str, Any]) -> None:
         report.ok("x: filled in (assisted: posts go to you on Telegram; docs/setup/x.md)")
     else:
         report.skip("x: nothing filled in (docs/setup/x.md)")
+
+
+def _pinterest(report: SetupReport, data: dict[str, Any]) -> None:
+    if _filled(data.get("pinterest")):
+        report.ok(
+            "pinterest: filled in (assisted: pins go to you on Telegram; docs/setup/pinterest.md)"
+        )
+    else:
+        report.skip("pinterest: nothing filled in (docs/setup/pinterest.md)")
+
+
+def _reddit(report: SetupReport, data: dict[str, Any]) -> None:
+    if _filled(data.get("reddit")):
+        report.ok("reddit: filled in (assisted: posts go to you on Telegram; docs/setup/reddit.md)")
+    else:
+        report.skip("reddit: nothing filled in (docs/setup/reddit.md)")
 
 
 def _review(report: SetupReport, env: Mapping[str, str], data: dict[str, Any]) -> None:

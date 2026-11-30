@@ -100,6 +100,22 @@ TEMPLATE: dict[str, Any] = {
         ),
         "handle": "",
     },
+    "pinterest": {
+        "_help": (
+            "docs/setup/pinterest.md. `handle` is your Pinterest name (a label only: "
+            "pins are handed "
+            "to you on Telegram)"
+        ),
+        "handle": "",
+    },
+    "reddit": {
+        "_help": (
+            "docs/setup/reddit.md. `handle` is your Reddit user name (a label only: "
+            "posts are handed "
+            "to you on Telegram)"
+        ),
+        "handle": "",
+    },
     "alerts": {
         "_help": "Optional dead-man's switch: a Healthchecks.io-style ping URL",
         "heartbeat_url": "",
@@ -164,6 +180,8 @@ def configured_accounts(env: Mapping[str, str]) -> list[tuple[str, str]]:
         ("tiktok", (data.get("tiktok") or {}).get("handle")),
         ("linkedin", (data.get("linkedin") or {}).get("handle")),
         ("x", (data.get("x") or {}).get("handle")),
+        ("pinterest", (data.get("pinterest") or {}).get("handle")),
+        ("reddit", (data.get("reddit") or {}).get("handle")),
     ]
     return [(platform, str(ident).strip()) for platform, ident in found if str(ident or "").strip()]
 
