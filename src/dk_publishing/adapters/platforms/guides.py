@@ -7,7 +7,15 @@ adapter fails the build.
 
 from __future__ import annotations
 
-from dk_publishing.adapters.platforms import facebook, instagram, linkedin, threads, tiktok, youtube
+from dk_publishing.adapters.platforms import (
+    facebook,
+    instagram,
+    linkedin,
+    threads,
+    tiktok,
+    x,
+    youtube,
+)
 from dk_publishing.domain.guide import FieldGuide, FormatGuide, MediaGuide, PlatformGuide
 
 MEDIA = "MEDIA_ID"  # stands for an id returned by POST /v1/media
@@ -269,6 +277,41 @@ LINKEDIN = PlatformGuide(
     ),
 )
 
+X = PlatformGuide(
+    "x",
+    "X posts: text, up to four images, or one video.",
+    (
+        FormatGuide(
+            "text",
+            "A text-only post.",
+            MediaGuide(0, 0),
+            _text("caption", x.MAX_CAPTION, required=True),
+            (),
+            {"format": "text", "caption": "Why we cook kacchi the slow way."},
+        ),
+        FormatGuide(
+            "image",
+            "One to four images.",
+            MediaGuide(1, x.MAX_IMAGES, x.IMAGE_TYPES, "16:9 or 4:5 both work."),
+            _text("caption", x.MAX_CAPTION),
+            (),
+            {"format": "image", "caption": "A day in the kitchen.", "media": [MEDIA, MEDIA]},
+        ),
+        FormatGuide(
+            "video",
+            "One video.",
+            MediaGuide(1, 1, x.VIDEO_TYPES),
+            _text("caption", x.MAX_CAPTION),
+            (),
+            {"format": "video", "caption": "Opening the pot.", "media": [MEDIA]},
+        ),
+    ),
+    (
+        "The post is handed to a person to publish (a Telegram card).",
+        "Keep links out of the post: they cost reach on X.",
+    ),
+)
+
 GUIDES: dict[str, PlatformGuide] = {
-    g.platform: g for g in (INSTAGRAM, FACEBOOK, THREADS, YOUTUBE, TIKTOK, LINKEDIN)
+    g.platform: g for g in (INSTAGRAM, FACEBOOK, THREADS, YOUTUBE, TIKTOK, LINKEDIN, X)
 }

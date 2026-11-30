@@ -27,4 +27,8 @@ FACTS: dict[str, PlatformFacts] = {
         "Handed to you on Telegram: caption ready to copy plus the images or video, and you post "
         "it in LinkedIn. (LinkedIn's Community Management API is not used.)"
     ),
+    "x": PlatformFacts(
+        "Handed to you on Telegram: text ready to copy plus the images or video, and you post "
+        "it on X. (The paid X API is not used.)"
+    ),
 }

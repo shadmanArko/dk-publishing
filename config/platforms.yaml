@@ -6,8 +6,8 @@
 #   live     the real adapter (facebook, instagram, threads, youtube). Posts really go out.
 #   assisted the post is handed to you on Telegram (caption + video) at the slot and you post it
 #            yourself. Built for tiktok. Needs Telegram set up (docs/setup/telegram.md).
-# The launch plan (ADR 0014) is facebook, instagram, threads, youtube live; tiktok and linkedin
-# assisted; x and reddit off. Platforms without a real adapter stay dry_run.
+# The launch plan (ADR 0014) is facebook, instagram, threads, youtube live; tiktok, linkedin and x
+# assisted; reddit off. Platforms without a real adapter stay dry_run.
 #
 # `tab` is the Google Sheet tab for the platform (display name; defaults to the key).
 #
@@ -23,5 +23,5 @@ platforms:
   youtube:   {tab: YouTube, mode: dry_run, native_window: [15m, 180d], prepare_lead: 5m}
   tiktok:    {tab: TikTok, mode: dry_run}
   linkedin:  {tab: LinkedIn, mode: dry_run}
-  x:         {tab: X, mode: off}
+  x:         {tab: X, mode: dry_run}
   reddit:    {tab: Reddit, mode: off}

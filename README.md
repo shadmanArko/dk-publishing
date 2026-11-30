@@ -15,7 +15,8 @@ Sheet and in `dk.json`.
 | A YouTube channel | video posts | [YouTube](docs/setup/youtube.md) |
 | A Telegram account | alerts and the 08:00 digest (optional) | [Telegram](docs/setup/telegram.md) |
 | TikTok | posts are handed to you on Telegram | [TikTok](docs/setup/tiktok.md) |
-| LinkedIn, X, Reddit | not supported yet | [Status](docs/setup/other-platforms.md) |
+| X | posts are handed to you on Telegram | [X](docs/setup/x.md) |
+| LinkedIn, Reddit | not supported yet | [Status](docs/setup/other-platforms.md) |
 | A server (for production) | runs it all day, serves media links | [Deploy](docs/setup/deploy.md) |
 | A token or key stopped working | change it and send it to the server | [Update a token or key](docs/setup/update-secrets.md) |
 
